@@ -282,10 +282,12 @@ func TestWindowsAppDataLocalTempParentRootRegression(t *testing.T) {
 		}
 	}
 
+	allIndexed := svc.Search(SearchOptions{Limit: 100})
 	for _, excludedName := range []string{"inner_temp.dat", "inner_cache.db", "index.js", "HEAD", "app.exe", ".DS_Store"} {
-		res := svc.Search(SearchOptions{Query: excludedName})
-		if res.TotalMatched != 0 {
-			t.Fatalf("expected relative excluded file %q to be skipped, got %+v", excludedName, res.Items)
+		for _, it := range allIndexed.Items {
+			if strings.EqualFold(it.Name, excludedName) {
+				t.Fatalf("expected relative excluded file %q to be skipped, got indexed item %+v", excludedName, it)
+			}
 		}
 	}
 
@@ -829,14 +831,15 @@ func FuzzIndexMatchesBruteForce(f *testing.F) {
 	f.Add([]byte("seed-7-windows-slash"), `研发\方案`, "", 7)
 	f.Add([]byte("seed-8-multi-word"), "产品 预算", "all", 15)
 
+	wsRoot := filepath.FromSlash("/ws")
 	dirPool := []string{
-		"/ws/产品部",
-		"/ws/产品部/2026方案",
-		"/ws/研发-中心",
-		"/ws/研发.平台/core",
-		"/ws/财务报表/重庆分行",
-		"/ws/Design/Assets",
-		"/ws/音乐素材",
+		filepath.Join(wsRoot, "产品部"),
+		filepath.Join(wsRoot, "产品部", "2026方案"),
+		filepath.Join(wsRoot, "研发-中心"),
+		filepath.Join(wsRoot, "研发.平台", "core"),
+		filepath.Join(wsRoot, "财务报表", "重庆分行"),
+		filepath.Join(wsRoot, "Design", "Assets"),
+		filepath.Join(wsRoot, "音乐素材"),
 	}
 	stemPool := []string{
 		"季度方案", "重庆银行账单", "音乐播放器", "架构设计", "README",
@@ -894,11 +897,11 @@ func FuzzIndexMatchesBruteForce(f *testing.F) {
 
 		// Register directory entries themselves plus random files.
 		for _, d := range dirPool {
-			if d == "/ws" {
+			if d == wsRoot {
 				continue
 			}
 			pDir, base := splitDirAndName(d)
-			if pDir != "/" && pDir != "" {
+			if pDir != string(filepath.Separator) && pDir != "" {
 				initRecs = append(initRecs, addVirtualEntry(pDir, base, true, 0, int64(1000+rng.IntN(20))))
 			}
 		}
