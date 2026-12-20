@@ -122,41 +122,43 @@ func TestReadWritePoolPragmasAndForeignKeys(t *testing.T) {
 
 	// Check multiple simultaneous pooled connections on readDB to guarantee DSN pragmas
 	// apply to every connection in the pool, not just the first connection.
-	ctx := context.Background()
-	conns := make([]*sql.Conn, 4)
-	for i := range conns {
-		c, err := st.ReadDB().Conn(ctx)
-		if err != nil {
-			t.Fatalf("checkout readDB conn %d: %v", i, err)
+	func() {
+		ctx := context.Background()
+		conns := make([]*sql.Conn, 4)
+		defer func() {
+			for _, c := range conns {
+				if c != nil {
+					_ = c.Close()
+				}
+			}
+		}()
+		for i := range conns {
+			c, err := st.ReadDB().Conn(ctx)
+			if err != nil {
+				t.Fatalf("checkout readDB conn %d: %v", i, err)
+			}
+			conns[i] = c
 		}
-		conns[i] = c
-	}
-	defer func() {
-		for _, c := range conns {
-			if c != nil {
-				_ = c.Close()
+
+		for i, c := range conns {
+			var queryOnly, fk, busyTimeout, tempStore int
+			if err := c.QueryRowContext(ctx, `PRAGMA query_only`).Scan(&queryOnly); err != nil || queryOnly != 1 {
+				t.Fatalf("conn %d query_only=%d err=%v, want 1", i, queryOnly, err)
+			}
+			if err := c.QueryRowContext(ctx, `PRAGMA foreign_keys`).Scan(&fk); err != nil || fk != 1 {
+				t.Fatalf("conn %d foreign_keys=%d err=%v, want 1", i, fk, err)
+			}
+			if err := c.QueryRowContext(ctx, `PRAGMA busy_timeout`).Scan(&busyTimeout); err != nil || busyTimeout != 5000 {
+				t.Fatalf("conn %d busy_timeout=%d err=%v, want 5000", i, busyTimeout, err)
+			}
+			if err := c.QueryRowContext(ctx, `PRAGMA temp_store`).Scan(&tempStore); err != nil || tempStore != 2 {
+				t.Fatalf("conn %d temp_store=%d err=%v, want 2 (MEMORY)", i, tempStore, err)
+			}
+			if _, err := c.ExecContext(ctx, `INSERT INTO settings(key, value, updated_at) VALUES ('x', 'y', 1)`); err == nil {
+				t.Fatalf("conn %d on readDB must reject write operations", i)
 			}
 		}
 	}()
-
-	for i, c := range conns {
-		var queryOnly, fk, busyTimeout, tempStore int
-		if err := c.QueryRowContext(ctx, `PRAGMA query_only`).Scan(&queryOnly); err != nil || queryOnly != 1 {
-			t.Fatalf("conn %d query_only=%d err=%v, want 1", i, queryOnly, err)
-		}
-		if err := c.QueryRowContext(ctx, `PRAGMA foreign_keys`).Scan(&fk); err != nil || fk != 1 {
-			t.Fatalf("conn %d foreign_keys=%d err=%v, want 1", i, fk, err)
-		}
-		if err := c.QueryRowContext(ctx, `PRAGMA busy_timeout`).Scan(&busyTimeout); err != nil || busyTimeout != 5000 {
-			t.Fatalf("conn %d busy_timeout=%d err=%v, want 5000", i, busyTimeout, err)
-		}
-		if err := c.QueryRowContext(ctx, `PRAGMA temp_store`).Scan(&tempStore); err != nil || tempStore != 2 {
-			t.Fatalf("conn %d temp_store=%d err=%v, want 2 (MEMORY)", i, tempStore, err)
-		}
-		if _, err := c.ExecContext(ctx, `INSERT INTO settings(key, value, updated_at) VALUES ('x', 'y', 1)`); err == nil {
-			t.Fatalf("conn %d on readDB must reject write operations", i)
-		}
-	}
 
 	// Verify WAL journal mode and ON DELETE CASCADE on writeDB.
 	var journalMode string
