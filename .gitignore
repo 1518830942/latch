@@ -1,0 +1,18 @@
+# Build & release outputs
+build/
+dist/
+*.exe
+*.dmg
+*.deb
+*.rpm
+*.tar.gz
+*.zip
+*.delta
+*.prof
+*.test
+coverage.out
+
+# Local runtime & OS files
+.DS_Store
+.mybox-data/
+.mygo/

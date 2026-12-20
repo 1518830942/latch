@@ -1,0 +1,21 @@
+{
+  "id": "bili-music",
+  "name": "B 站音乐",
+  "version": "1.0.0",
+  "description": "搜索 Bilibili 音乐、歌单、Live 与翻唱，基于纯 Go 音频流引擎播放并支持置顶迷你悬浮窗、队列持久化与一键加入待办。",
+  "main": "main.js",
+  "permissions": [
+    "http:bilibili.com",
+    "floatingWindow",
+    "storage",
+    "todo",
+    "audio"
+  ],
+  "features": [
+    {
+      "code": "bili-music",
+      "explain": "搜索 B 站音乐并打开迷你悬浮播放器",
+      "cmds": ["b站音乐", "b站", "音乐", "听歌", "bili", "music", "bz"]
+    }
+  ]
+}

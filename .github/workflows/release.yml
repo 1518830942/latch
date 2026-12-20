@@ -1,0 +1,185 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag matching CHANGELOG.md (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify Guardrails, Vet, Tests & Changelog
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve tag & verify CHANGELOG.md release notes
+        id: meta
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          TAG="${INPUT_TAG:-$REF_NAME}"
+          VERSION="${TAG#v}"
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then
+            echo "ERROR: release tag must follow semantic versioning vX.Y.Z (got: $TAG)" >&2
+            exit 1
+          fi
+          if ! awk -v v="$VERSION" '$1 == "##" && ($2 == v || $2 == "[" v "]") { found = 1; exit } END { exit !found }' CHANGELOG.md; then
+            echo "ERROR: CHANGELOG.md is missing a release notes section for ${VERSION} (expected '## [${VERSION}]' or '## ${VERSION}')" >&2
+            exit 1
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Architecture, zero-WebView, security & hygiene guardrails
+        run: bash scripts/check.sh --guardrails
+
+      - name: Cross-platform Go vet
+        run: bash scripts/check.sh --vet
+
+      - name: Go unit & Native UI headless E2E simulation tests (with race detector)
+        run: go test -race -count=1 ./...
+
+  ensure-release:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Ensure draft GitHub Release exists (atomic publish after all platforms succeed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
+              --title "MyBox $TAG (纯原生 UI · 支持应用内一键更新)" --generate-notes
+          fi
+
+  package:
+    needs: [verify, ensure-release]
+    name: Package ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            platform: "darwin/arm64,darwin/amd64"
+          - name: Windows
+            os: ubuntu-latest
+            platform: "windows/amd64,windows/arm64"
+          - name: Linux
+            os: ubuntu-latest
+            platform: "linux/amd64,linux/arm64"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Install NSIS (for Windows setup.exe installer)
+        if: matrix.name == 'Windows'
+        run: sudo apt-get update && sudo apt-get install -y nsis
+
+      - name: Build signed native packages & update manifests with MyGo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          if [ -z "${MYGO_UPDATER_PRIVATE_KEY:-}" ]; then
+            echo "ERROR: MYGO_UPDATER_PRIVATE_KEY repository secret is required to produce signed updates and manifests" >&2
+            exit 1
+          fi
+          go tool mygo build -version "$VERSION" -platform "${{ matrix.platform }}"
+
+      - name: Collect & upload installers, signed update archives, deltas & manifests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          TAG: ${{ needs.verify.outputs.tag }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          mkdir -p upload-assets upload-manifests
+          if [ "${{ matrix.name }}" = "macOS" ]; then
+            for dir in build/release/darwin-arm64 build/release/darwin-amd64; do
+              cp "$dir"/*.dmg "$dir"/*.tar.gz "$dir"/*.delta upload-assets/ 2>/dev/null || true
+              cp "$dir"/update-*.json upload-manifests/ 2>/dev/null || true
+            done
+          elif [ "${{ matrix.name }}" = "Windows" ]; then
+            for dir in build/release/windows-amd64 build/release/windows-arm64; do
+              cp "$dir"/*setup*.exe "$dir"/*.zip "$dir"/*.tar.gz "$dir"/*.delta upload-assets/ 2>/dev/null || true
+              cp "$dir"/update-*.json upload-manifests/ 2>/dev/null || true
+            done
+            for arch in amd64 arm64; do
+              rel_dir="build/release/windows-${arch}"
+              stage="build/portable-windows-${arch}"
+              rm -rf "$stage"
+              mkdir -p "${stage}/MyBox"
+              cp "${rel_dir}/MyBox.exe" "${stage}/MyBox/MyBox.exe"
+              if [ -f "${rel_dir}/.mygo-files" ]; then
+                cp "${rel_dir}/.mygo-files" "${stage}/MyBox/.mygo-files"
+              fi
+              if [ -d "${rel_dir}/resources" ]; then
+                cp -R "${rel_dir}/resources" "${stage}/MyBox/resources"
+              fi
+              (cd "$stage" && zip -qr "../../upload-assets/mybox-${VERSION}-windows-${arch}-portable.zip" MyBox)
+            done
+          elif [ "${{ matrix.name }}" = "Linux" ]; then
+            for dir in build/release/linux-amd64 build/release/linux-arm64; do
+              cp "$dir"/*.deb "$dir"/*.rpm "$dir"/*.tar.gz "$dir"/*.delta upload-assets/ 2>/dev/null || true
+              cp "$dir"/update-*.json upload-manifests/ 2>/dev/null || true
+            done
+          fi
+          ls -lh upload-assets/ upload-manifests/
+          if [ -z "$(ls -A upload-assets)" ]; then
+            echo "ERROR: no release installer/archive assets collected for ${{ matrix.name }}" >&2
+            exit 1
+          fi
+          if [ -z "$(ls -A upload-manifests)" ]; then
+            echo "ERROR: no signed update-*.json manifests were produced for ${{ matrix.name }}" >&2
+            exit 1
+          fi
+          gh release upload "$TAG" upload-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" upload-manifests/* --repo "$GITHUB_REPOSITORY" --clobber
+
+  publish:
+    needs: [verify, ensure-release, package]
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Promote draft release to published after all platforms succeed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

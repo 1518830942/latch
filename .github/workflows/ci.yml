@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  guardrails-and-build:
+    name: Guardrails & Cross-Platform Vet/Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Architecture, zero-WebView, security & hygiene guardrails
+        run: bash scripts/check.sh --guardrails
+
+      - name: Cross-platform Go vet (darwin/arm64 + windows/amd64 + linux/amd64)
+        run: bash scripts/check.sh --vet
+
+      - name: Cross-platform pure-Go builds
+        run: bash scripts/check.sh --build
+
+  test:
+    name: Test (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-latest
+            race: true
+          - name: macOS
+            os: macos-latest
+            race: true
+          - name: Windows
+            os: windows-latest
+            race: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Run unit & Native UI headless E2E simulation tests (with race detector)
+        if: matrix.race
+        run: go test -race -count=1 ./...
+
+      - name: Run unit & Native UI headless E2E simulation tests (pure Go, CGO_ENABLED=0)
+        if: ${{ !matrix.race }}
+        env:
+          CGO_ENABLED: "0"
+        run: go test -count=1 ./...

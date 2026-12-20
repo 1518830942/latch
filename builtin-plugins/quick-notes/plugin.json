@@ -1,0 +1,15 @@
+{
+  "id": "quick-notes",
+  "name": "速记便签",
+  "version": "1.0.0",
+  "description": "随手记录灵感与临时草稿，支持独立数据持久化、主面板与置顶悬浮小窗双向同步及一键转入待办。",
+  "main": "main.js",
+  "permissions": ["storage", "floatingWindow", "todo"],
+  "features": [
+    {
+      "code": "quick-notes",
+      "explain": "打开速记便签",
+      "cmds": ["速记便签", "便签", "速记", "notes", "note", "bq"]
+    }
+  ]
+}
