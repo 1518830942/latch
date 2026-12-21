@@ -12,10 +12,11 @@ import (
 var (
 	StyleFlatRowBase = s.Of(
 		s.Width(s.Fill),
+		s.MinHeight(s.Px(38)),
 		s.Radius(8),
 		s.BorderWidth(0),
 		s.PaddingX(10),
-		s.PaddingY(7),
+		s.PaddingY(6),
 		s.Gap(10),
 		s.Align(s.Center),
 		s.Background(s.Transparent),
@@ -36,10 +37,10 @@ var (
 	styleOpacityOne  = s.Of(s.Opacity(1))
 
 	styleKeycapContainer = s.Of(
-		s.Height(s.Px(20)),
+		s.Height(s.Px(19)),
 		s.Position(s.Relative),
 		s.Shrink(0),
-		s.Radius(5),
+		s.Radius(4),
 	)
 
 	styleKeycapIdleLayer = s.Of(
@@ -47,9 +48,11 @@ var (
 		s.Insets(0),
 		s.Align(s.Center),
 		s.Justify(s.Center),
-		s.Radius(5),
+		s.Radius(4),
 		s.Background(colorKeycapBg),
-		s.Opacity(1),
+		s.BorderWidth(1),
+		s.BorderColor(colorKeycapBorder),
+		s.Opacity(0.85),
 	)
 
 	styleKeycapActiveLayer = s.Of(
@@ -57,13 +60,15 @@ var (
 		s.Insets(0),
 		s.Align(s.Center),
 		s.Justify(s.Center),
-		s.Radius(5),
+		s.Radius(4),
 		s.Background(colorKeycapActiveBg),
+		s.BorderWidth(1),
+		s.BorderColor(colorKeycapBorder),
 		s.Opacity(0),
 	)
 
 	styleKeycapIdleText = s.Of(
-		s.FontSize(11),
+		s.FontSize(10.5),
 		s.FontWeight(s.Medium),
 		s.TextColor(s.Palette.TextMuted),
 		s.SingleLine(true),
@@ -77,12 +82,14 @@ var (
 	)
 
 	styleStaticKeycapBox = s.Of(
-		s.Height(s.Px(20)),
-		s.PaddingX(6),
+		s.Height(s.Px(19)),
+		s.PaddingX(5),
 		s.Align(s.Center),
 		s.Justify(s.Center),
-		s.Radius(5),
+		s.Radius(4),
 		s.Background(colorKeycapBg),
+		s.BorderWidth(1),
+		s.BorderColor(colorKeycapBorder),
 		s.Shrink(0),
 	)
 
@@ -153,8 +160,7 @@ var (
 
 	styleSectionHeaderRow = s.Of(
 		s.Width(s.Fill),
-		s.PaddingX(10),
-		s.PaddingY(4),
+		s.Padding(6, 10, 3, 10),
 		s.Align(s.Center),
 		s.Justify(s.SpaceBetween),
 		s.Shrink(0),
@@ -162,7 +168,8 @@ var (
 
 	styleSectionTitle = s.Of(
 		s.FontSize(11),
-		s.FontWeight(s.Medium),
+		s.FontWeight(s.Semibold),
+		s.LetterSpacing(0.2),
 		s.TextColor(s.Palette.TextMuted),
 		s.SingleLine(true),
 	)
@@ -328,4 +335,25 @@ func SectionHeader(title, rightHint string) ui.Element {
 			ui.Text(rightHint).Style(styleSectionHint)
 		}
 	})
+}
+
+// primaryRowTitleStyle prevents short primary titles (e.g. "B 站音乐", "速记便签") from being squeezed
+// by long inline descriptions on desktop viewports, while still allowing very long titles or narrow
+// viewports to truncate gracefully.
+func primaryRowTitleStyle(title string, col s.Color, narrow bool, hasInlineSub bool) s.Attr {
+	if !narrow && hasInlineSub && utf8.RuneCountInString(title) <= 26 {
+		return s.Of(
+			s.FontSize(13.5),
+			s.FontWeight(s.Medium),
+			s.TextColor(col),
+			s.SingleLine(true),
+			s.Shrink(0),
+		)
+	}
+	return s.Of(
+		s.FontSize(13.5),
+		s.FontWeight(s.Medium),
+		s.TextColor(col),
+		s.SingleLine(true),
+	)
 }

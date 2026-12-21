@@ -164,10 +164,10 @@ func TestThemesAndZeroRelayoutPrimitives(t *testing.T) {
 	}
 
 	pureWhite := s.Hex("#FFFFFF")
-	if light.Accent != s.Hex("#2563EB") || light.AccentText != pureWhite {
+	if light.Accent != s.Hex("#3B63F5") || light.AccentText != pureWhite {
 		t.Fatalf("light theme Accent/AccentText mismatch: Accent=%v AccentText=%v", light.Accent, light.AccentText)
 	}
-	if dark.Accent != s.Hex("#3B7AF5") || dark.AccentText != pureWhite {
+	if dark.Accent != s.Hex("#5B7FFF") || dark.AccentText != pureWhite {
 		t.Fatalf("dark theme Accent/AccentText mismatch: Accent=%v AccentText=%v", dark.Accent, dark.AccentText)
 	}
 

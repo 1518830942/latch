@@ -445,31 +445,20 @@ func renderDecodedImageBox(src ui.ImageSource, size, radius float32) ui.Element 
 }
 
 func renderFallbackAvatar(size, radius float32, label string, accent bool) ui.Element {
-	bg := colorNeutralSoftBg
-	fg := s.Palette.TextMuted
-	if accent {
-		bg = colorFocusSoftBg
-		fg = colorFocusBlue
+	lower := strings.ToLower(strings.TrimSpace(label))
+	iconSz := max(float32(12), size*0.56)
+	switch {
+	case strings.Contains(lower, "音乐") || strings.Contains(lower, "music") || strings.Contains(lower, "bili"):
+		return TintedIconTile(svgMusic, size, radius, iconSz, "rose")
+	case strings.Contains(lower, "便签") || strings.Contains(lower, "速记") || strings.Contains(lower, "note"):
+		return TintedIconTile(svgStickyNote, size, radius, iconSz, "amber")
+	case strings.Contains(lower, "json") || strings.Contains(lower, "fmt"):
+		return TintedIconTile(svgBraces, size, radius, iconSz, "purple")
 	}
-	fontSz := max(float32(10), size*0.44)
-	glyph := extractAvatarInitial(label)
-
-	return ui.Row().Style(
-		s.Width(s.Px(size)),
-		s.Height(s.Px(size)),
-		s.Radius(radius),
-		s.Background(bg),
-		s.Align(s.Center),
-		s.Justify(s.Center),
-		s.Shrink(0),
-	).Children(func() {
-		ui.Text(glyph).Style(
-			s.FontSize(fontSz),
-			s.FontWeight(s.Semibold),
-			s.TextColor(fg),
-			s.SingleLine(true),
-		)
-	})
+	if accent {
+		return TintedIconTile(svgPuzzle, size, radius, iconSz, "blue")
+	}
+	return TintedIconTile(svgAppGrid, size, radius, iconSz, "neutral")
 }
 
 func extractAvatarInitial(label string) string {

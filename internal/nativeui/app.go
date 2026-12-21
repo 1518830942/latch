@@ -1162,16 +1162,16 @@ func (a *App) peekClipboardForSummonHint() ([]ContextChip, string, string) {
 	switch chips[0].Kind {
 	case ChipKindFile:
 		if len(chips) == 1 {
-			summary = "检测到剪贴板文件「" + truncateValidRunes(chips[0].Label, 24) + "」 · 点此一键转为胶囊"
+			summary = "剪贴板中有文件「" + truncateValidRunes(chips[0].Label, 24) + "」 — 点击带入处理"
 		} else {
-			summary = fmt.Sprintf("检测到剪贴板 %d 个文件 · 点此一键转为胶囊", len(chips))
+			summary = fmt.Sprintf("剪贴板中有 %d 个文件 — 点击带入批量处理", len(chips))
 		}
 	case ChipKindImage:
-		summary = "检测到剪贴板截图（" + chips[0].Subtitle + "） · 点此一键转为胶囊"
+		summary = "剪贴板中有刚截的图片（" + chips[0].Subtitle + "） — 点击快速记待办"
 	case ChipKindURL:
-		summary = "检测到剪贴板链接「" + truncateValidRunes(chips[0].Label, 28) + "」 · 点此一键转为胶囊"
+		summary = "剪贴板中有链接「" + truncateValidRunes(chips[0].Label, 28) + "」 — 点击一键收藏或记待办"
 	default:
-		summary = "检测到剪贴板内容 · 点此一键转为胶囊"
+		summary = "剪贴板中有刚复制的内容 — 点击带入处理"
 	}
 	return chips, fingerprint, summary
 }
@@ -1480,16 +1480,37 @@ func tabBadgeName(tab string) string {
 	}
 }
 
-func superInputPlaceholder(tab string, hasChips bool, runningPlugin string) string {
+func superInputPlaceholder(tab string, hasChips bool, runningPlugin string, narrow bool) string {
 	if runningPlugin != "" {
-		return "插件运行中 · 按 Esc 返回主面板"
+		return "按 Esc 返回主面板"
 	}
 	if hasChips {
-		return "输入补充备注或说明，按 ↵ 一步执行推荐动作（或输入 @项目 直接归档）…"
+		if narrow {
+			return "补充备注，按 ↵ 执行…"
+		}
+		return "补充备注或标题，按 ↵ 一步执行（或输入 @项目 指定归档）…"
+	}
+	if narrow {
+		switch tab {
+		case TabFiles:
+			return "搜索本地文件…"
+		case TabVault:
+			return "搜索归档文档…"
+		case TabTodo:
+			return "搜索或新建待办…"
+		case TabFavorites:
+			return "搜索收藏内容…"
+		case TabPlugins:
+			return "搜索插件扩展…"
+		case TabSettings:
+			return "设置与更新…"
+		default:
+			return "搜索应用与命令…"
+		}
 	}
 	switch tab {
 	case TabFiles:
-		return "搜索本地文件名、拼音首字母或扩展名（输入 / 切模块）…"
+		return "搜索本地文件、拼音首字母或 ext:扩展名…"
 	case TabVault:
 		return "搜索归档文档、项目或版本号（支持 @项目 筛选）…"
 	case TabTodo:
@@ -1497,11 +1518,11 @@ func superInputPlaceholder(tab string, hasChips bool, runningPlugin string) stri
 	case TabFavorites:
 		return "搜索收藏标题、作者、备注或平台…"
 	case TabPlugins:
-		return "搜索已安装插件名称或触发词…"
+		return "搜索已安装插件或触发词…"
 	case TabSettings:
 		return "偏好设置与软件更新（按 Esc 返回首页）…"
 	default:
-		return "搜索应用、输入 / 切换模块、输入 @ 唤起插件与项目，或直接粘贴文件/截图/链接…"
+		return "搜索应用与命令（输入 / 切功能 · @ 唤插件）…"
 	}
 }
 
@@ -1571,14 +1592,34 @@ func (a *App) MainView() {
 	actionSel := ui.NewSelector(a.actionSelectedIdx)
 	pluginSel := ui.NewSelector(a.pluginSelectedIdx)
 
+	var vibrant ui.Reader[bool]
+	if ctx != nil {
+		vibrant = ctx.Vibrancy()
+		ctx.Root().Style(s.Dynamic(func() s.Attr {
+			if vibrant != nil && vibrant.Get() {
+				return s.Background(s.Transparent)
+			}
+			return s.Attr{}
+		}))
+	}
+
 	ui.Column().Style(
 		s.Width(s.Fill),
 		s.Height(s.Fill),
-		s.Background(s.Palette.Background),
+		s.Radius(14),
+		s.BorderWidth(1),
+		s.BorderColor(colorWindowRim),
+		s.Overflow(s.Clip),
+		s.Dynamic(func() s.Attr {
+			if vibrant != nil && vibrant.Get() {
+				return s.Background(colorVibrantCanvas)
+			}
+			return s.Background(s.Palette.Background)
+		}),
 	).Focusable().OnFileDrop(a.HandleFileDrop).OnKey(func(ev ui.KeyEvent) bool {
 		return a.HandleKeyEvent(ev, keySourceRoot)
 	}).Children(func() {
-		// 1. Top Super Input Bar
+		// 1. Top Raycast/Tinycast Super Input Header
 		a.renderSuperInputBar()
 		Hairline()
 
@@ -1592,10 +1633,10 @@ func (a *App) MainView() {
 		})
 
 		Hairline()
-		// 3. Bottom Dynamic Status Island + Adaptive Shortcut Hints
+		// 3. Slim Raycast-Style Footer Bar + Dynamic Status Island
 		a.renderBottomIslandBar()
 
-		// 4. Modal Overlays: Unified Action Panel & High-Res Image Lightbox
+		// 4. Overlays: Bottom-Right Anchored Action Popover (⌘K) & High-Res Image Lightbox
 		a.renderActionPanelDialog(actionSel)
 		a.renderImageLightboxDialog()
 	})
@@ -1604,14 +1645,14 @@ func (a *App) MainView() {
 func (a *App) renderSuperInputBar() {
 	ui.Row().Style(
 		s.Width(s.Fill),
-		s.MinHeight(s.Px(52)),
-		s.PaddingX(12),
-		s.PaddingY(8),
-		s.Gap(8),
+		s.MinHeight(s.Px(54)),
+		s.PaddingX(16),
+		s.PaddingY(10),
+		s.Gap(10),
 		s.Align(s.Center),
 		s.Shrink(0),
 	).Children(func() {
-		// Left active module capsule + inline context chips
+		// Left leading search icon OR Raycast-style back button + active scope breadcrumb + inline chips
 		ui.Dynamic(func() {
 			curTab := a.tab.Get()
 			runPID := a.runningPluginID.Get()
@@ -1623,14 +1664,16 @@ func (a *App) renderSuperInputBar() {
 				if pv := a.activePluginView.Get(); strings.TrimSpace(pv.Title) != "" {
 					pTitle = pv.Title
 				}
-				renderDismissibleModuleChip("插件 · "+pTitle, func() {
+				renderScopeBackBreadcrumb(svgPuzzle, pTitle, func() {
 					a.exitRunningPlugin()
 				})
 			} else if badge := tabBadgeName(curTab); badge != "" {
-				renderDismissibleModuleChip(badge, func() {
+				renderScopeBackBreadcrumb(ModuleTabIcon(curTab, false), badge, func() {
 					a.switchTab(TabApps)
 					a.focusSuperInput()
 				})
+			} else if len(curChips) == 0 {
+				VectorIcon(svgSearch, 17, s.Palette.TextMuted)
 			}
 
 			for i := range curChips {
@@ -1646,13 +1689,24 @@ func (a *App) renderSuperInputBar() {
 			}
 		})
 
-		// Primary text input
-		inp := ui.TextInput(a.query).
+		var sizeReader ui.Reader[ui.Size]
+		if curCtx := ui.Current(); curCtx != nil {
+			sizeReader = curCtx.Size()
+		}
+
+		// Primary borderless Raycast/Tinycast text input (zero box border, zero blue browser ring)
+		inp := ui.TextInputBase(a.query).
 			Placeholder(func() string {
+				narrow := false
+				if sizeReader != nil {
+					sz := sizeReader.Get()
+					narrow = sz.Width > 0 && sz.Width < narrowWindowMaxW
+				}
 				return superInputPlaceholder(
 					a.tab.Get(),
 					len(a.chips.Get()) > 0,
 					a.runningPluginID.Get(),
+					narrow,
 				)
 			}).
 			ReadOnly(func() bool {
@@ -1662,9 +1716,9 @@ func (a *App) renderSuperInputBar() {
 
 		inp.Style(
 			s.Grow(1),
-			s.MinWidth(s.Px(90)),
-			s.FontSize(15),
-			s.BorderWidth(0),
+			s.MinWidth(s.Px(80)),
+			s.FontSize(16),
+			s.TextColor(s.Palette.Text),
 			s.Background(s.Transparent),
 		)
 
@@ -1693,111 +1747,89 @@ func (a *App) renderSuperInputBar() {
 
 		a.superInputEl = inp
 
-		// Right compact Pin toggle & Actions button
+		// Right minimal Pin icon button (keeps search header uncluttered like Raycast/Tinycast)
 		ui.Dynamic(func() {
 			isPinned := a.pinned.Get()
-			narrow := isCurrentWindowNarrow()
-
 			pinLabel := "固定"
-			if isPinned {
-				pinLabel = "已固定"
-			}
-			pinTone := colorNeutralSoftBg
+			pinBg := s.Transparent
 			pinFg := s.Palette.TextMuted
 			if isPinned {
-				pinTone = colorFocusSoftBg
+				pinLabel = "已固定"
+				pinBg = colorFocusSoftBg
 				pinFg = colorFocusBlue
 			}
 
-			ui.Row().Style(
-				s.Height(s.Px(26)),
-				s.PaddingX(8),
-				s.Radius(6),
-				s.Background(pinTone),
-				s.Align(s.Center),
-				s.Shrink(0),
-				s.Cursor(s.CursorPointer),
-			).OnClick(func() {
+			ui.ButtonBase().Label(pinLabel).OnClick(func() {
 				a.togglePinState()
-			}).Children(func() {
-				ui.Text(pinLabel).Style(
-					s.FontSize(11),
-					s.FontWeight(s.Medium),
-					s.TextColor(pinFg),
-					s.SingleLine(true),
-				)
+			}).Style(
+				s.Width(s.Px(28)),
+				s.Height(s.Px(28)),
+				s.Radius(7),
+				s.Background(pinBg),
+				s.Hover(s.Background(colorNeutralSoftBg)),
+				s.Cursor(s.CursorPointer),
+			).Children(func() {
+				VectorIcon(svgPin, 14, pinFg)
 			})
-
-			if !narrow {
-				ui.Row().Style(
-					s.Height(s.Px(26)),
-					s.PaddingX(8),
-					s.Gap(4),
-					s.Radius(6),
-					s.Background(colorNeutralSoftBg),
-					s.Align(s.Center),
-					s.Shrink(0),
-					s.Cursor(s.CursorPointer),
-				).OnClick(func() {
-					a.openActionPanelForCurrentSelection()
-				}).Children(func() {
-					ui.Text("动作").Style(
-						s.FontSize(11),
-						s.TextColor(s.Palette.TextMuted),
-						s.SingleLine(true),
-					)
-					ui.Text(FormatModShortcut("K")).Style(
-						s.FontSize(11),
-						s.FontWeight(s.Medium),
-						s.TextColor(s.Palette.TextMuted),
-						s.SingleLine(true),
-					)
-				})
-			}
 		})
 	})
 }
 
-func renderDismissibleModuleChip(label string, onDismiss func()) {
-	ui.Row().Style(
-		s.Height(s.Px(26)),
-		s.PaddingX(8),
-		s.Gap(5),
-		s.Radius(6),
-		s.Background(colorFocusSoftBg),
-		s.Align(s.Center),
-		s.Shrink(0),
-		s.Cursor(s.CursorPointer),
-	).OnClick(onDismiss).Children(func() {
-		ui.Text(label).Style(
-			s.FontSize(12),
-			s.FontWeight(s.Semibold),
-			s.TextColor(colorFocusBlue),
-			s.SingleLine(true),
-		)
-		ui.Text("×").Style(
-			s.FontSize(12),
-			s.TextColor(colorFocusBlue),
-			s.SingleLine(true),
-		)
+func renderScopeBackBreadcrumb(icon *ui.SVG, label string, onBack func()) {
+	ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Shrink(0)).Children(func() {
+		ui.ButtonBase().Label("返回").OnClick(onBack).Style(
+			s.Width(s.Px(24)),
+			s.Height(s.Px(24)),
+			s.Radius(6),
+			s.Background(colorNeutralSoftBg),
+			s.Hover(s.Background(s.Palette.SurfaceHover)),
+			s.Cursor(s.CursorPointer),
+		).Children(func() {
+			VectorIcon(svgArrowLeft, 14, s.Palette.TextMuted)
+		})
+
+		ui.Row().Style(
+			s.Height(s.Px(24)),
+			s.PaddingX(8),
+			s.Gap(5),
+			s.Radius(6),
+			s.Background(colorFocusSoftBg),
+			s.Align(s.Center),
+			s.Shrink(0),
+			s.Cursor(s.CursorPointer),
+		).OnClick(onBack).Children(func() {
+			VectorIcon(icon, 12, colorFocusBlue)
+			ui.Text(label).Style(
+				s.FontSize(12),
+				s.FontWeight(s.Semibold),
+				s.TextColor(colorFocusBlue),
+				s.SingleLine(true),
+			)
+		})
 	})
 }
 
 func renderInlineContextChip(chip ContextChip, isArmed bool, onRemove func()) {
 	bg := colorNeutralSoftBg
 	fg := s.Palette.Text
-	borderW := float32(0)
+	iconCol := colorFocusBlue
+	borderW := float32(1)
+	borderCol := colorKeycapBorder
 	if isArmed {
 		bg = colorDangerSoftBg
 		fg = colorDanger
-		borderW = 1
+		iconCol = colorDanger
+		borderCol = colorDanger
 	}
 
+	chipSVG := svgFileText
 	prefix := "文件"
 	switch chip.Kind {
 	case ChipKindImage:
+		chipSVG = svgFileImage
 		prefix = "截图"
 	case ChipKindURL:
+		chipSVG = svgGlobe
 		prefix = platformBadgeName(chip.Platform)
 	}
 
@@ -1813,10 +1845,11 @@ func renderInlineContextChip(chip ContextChip, isArmed bool, onRemove func()) {
 		s.Radius(6),
 		s.Background(bg),
 		s.BorderWidth(borderW),
-		s.BorderColor(colorDanger),
+		s.BorderColor(borderCol),
 		s.Align(s.Center),
 		s.Shrink(0),
 	).Children(func() {
+		VectorIcon(chipSVG, 12, iconCol)
 		ui.Text(displayText).Style(
 			s.FontSize(12),
 			s.FontWeight(s.Medium),
@@ -1827,11 +1860,7 @@ func renderInlineContextChip(chip ContextChip, isArmed bool, onRemove func()) {
 			s.PaddingX(2),
 			s.Cursor(s.CursorPointer),
 		).OnClick(onRemove).Children(func() {
-			ui.Text("×").Style(
-				s.FontSize(12),
-				s.TextColor(s.Palette.TextMuted),
-				s.SingleLine(true),
-			)
+			VectorIcon(svgX, 11, s.Palette.TextMuted)
 		})
 	})
 }
@@ -1886,7 +1915,7 @@ func (a *App) renderSmartMiddleLayer(listSel, overlaySel, pluginSel *ui.Selector
 		label := a.clipHintLabel.Get()
 		ui.Row().Style(
 			s.Width(s.Fill),
-			s.PaddingX(14),
+			s.PaddingX(16),
 			s.PaddingY(7),
 			s.Gap(8),
 			s.Background(colorFocusSoftBg),
@@ -1897,10 +1926,13 @@ func (a *App) renderSmartMiddleLayer(listSel, overlaySel, pluginSel *ui.Selector
 			ui.Row().Style(
 				s.Grow(1),
 				s.MinWidth(s.Px(0)),
+				s.Gap(7),
+				s.Align(s.Center),
 				s.Cursor(s.CursorPointer),
 			).OnClick(func() {
 				a.acceptClipboardHint()
 			}).Children(func() {
+				VectorIcon(svgClipboard, 14, colorFocusBlue)
 				ui.Text(label).Style(
 					s.FontSize(12),
 					s.FontWeight(s.Medium),
@@ -1909,16 +1941,14 @@ func (a *App) renderSmartMiddleLayer(listSel, overlaySel, pluginSel *ui.Selector
 				)
 			})
 			ui.Row().Style(
-				s.PaddingX(4),
+				s.Padding(3),
+				s.Radius(4),
+				s.Hover(s.Background(colorNeutralSoftBg)),
 				s.Cursor(s.CursorPointer),
 			).OnClick(func() {
 				a.dismissClipboardHint()
 			}).Children(func() {
-				ui.Text("忽略").Style(
-					s.FontSize(11),
-					s.TextColor(s.Palette.TextMuted),
-					s.SingleLine(true),
-				)
+				VectorIcon(svgX, 12, s.Palette.TextMuted)
 			})
 		})
 		Hairline()
@@ -1991,11 +2021,12 @@ func (a *App) renderSmartMiddleLayer(listSel, overlaySel, pluginSel *ui.Selector
 }
 
 func (a *App) renderSlashOverlay(items []SlashCommand, sel *ui.Selector[int]) {
-	SectionHeader("斜杠快捷指令", fmt.Sprintf("共 %d 项", len(items)))
+	SectionHeader("功能模块", fmt.Sprintf("%d 项", len(items)))
 	if len(items) == 0 {
-		EmptyStateBox("未匹配到斜杠指令", "支持 /yy 应用、/wj 文件、/gd 归档、/db 待办、/sc 收藏、/cj 插件、/gx 更新、/sz 设置")
+		EmptyStateBox("未匹配到功能指令", "支持 /yy 应用、/wj 文件、/gd 归档、/db 待办、/sc 收藏、/cj 插件、/gx 更新、/sz 设置")
 		return
 	}
+	narrow := isCurrentWindowNarrow()
 	for i := range items {
 		cmd := items[i]
 		rowIdx := i
@@ -2006,46 +2037,57 @@ func (a *App) renderSlashOverlay(items []SlashCommand, sel *ui.Selector[int]) {
 			a.overlaySelectedIdx.Set(rowIdx)
 			a.executeSlashCommand(cmd)
 		}).Children(func() {
-			PillBadge(cmd.Primary, "accent").Style(s.MinWidth(s.Px(40)), s.Justify(s.Center))
-			ui.Column().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(2)).Children(func() {
+			SlashCmdIconTile(cmd.ID)
+			ui.Row().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(cmd.Title).Style(
-					s.FontSize(13),
+					s.FontSize(13.5),
 					s.FontWeight(s.Medium),
 					s.TextColor(s.Palette.Text),
 					s.SingleLine(true),
+					s.Shrink(0),
 				)
-				ui.Text(cmd.Subtitle).Style(
-					s.FontSize(11),
-					s.TextColor(s.Palette.TextMuted),
-					s.SingleLine(true),
-				)
+				if !narrow && cmd.Subtitle != "" {
+					ui.Text(cmd.Subtitle).Style(
+						s.FontSize(12),
+						s.TextColor(s.Palette.TextMuted),
+						s.SingleLine(true),
+					)
+				}
 			})
+			ui.Text(cmd.Primary).Style(
+				s.FontSize(11.5),
+				s.FontWeight(s.Medium),
+				s.TextColor(colorTextSubtle),
+				s.SingleLine(true),
+				s.Shrink(0),
+			)
 			ReactiveKeycap(sel, rowIdx, FormatIndexShortcut(rowIdx), "↵")
 		})
 	}
 }
 
 func (a *App) renderAtOverlay(targets []AtTarget, payload string, hasFileChips bool, sel *ui.Selector[int]) {
-	hint := "选择插件或归档项目"
+	hint := "插件与归档项目"
 	if payload != "" {
 		hint = "参数：" + truncateValidRunes(payload, 20)
 	}
-	SectionHeader("@ 直达唤起", hint)
+	SectionHeader("直达唤起", hint)
 	if len(targets) == 0 {
 		EmptyStateBox("未找到匹配的插件或归档项目", "可在插件中心开启扩展，或在部门归档页绑定项目目录")
 		return
 	}
+	narrow := isCurrentWindowNarrow()
 	for i := range targets {
 		target := targets[i]
 		rowIdx := i
-		tone := "accent"
-		badgeText := "插件"
+		typeLabel := "插件"
 		subText := target.Subtitle
 		if target.Kind == AtKindProject {
-			tone = "receipt"
-			badgeText = "归档项目"
+			typeLabel = "归档项目"
 			if hasFileChips {
-				subText = "按 ↵ 直接将当前文件胶囊归档至该项目 · " + target.Subtitle
+				subText = "回车直接归档至该项目"
+			} else {
+				subText = shortenDisplayDir(target.Subtitle)
 			}
 		}
 
@@ -2056,43 +2098,69 @@ func (a *App) renderAtOverlay(targets []AtTarget, payload string, hasFileChips b
 			a.overlaySelectedIdx.Set(rowIdx)
 			a.executeAtTarget(target, payload)
 		}).Children(func() {
-			PillBadge(badgeText, tone)
-			ui.Column().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(2)).Children(func() {
-				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-					ui.Text(target.Title).Style(
-						s.FontSize(13),
-						s.FontWeight(s.Medium),
-						s.TextColor(s.Palette.Text),
-						s.SingleLine(true),
-					)
-					ui.Text(target.CmdHint).Style(
-						s.FontSize(11),
-						s.TextColor(s.Palette.TextMuted),
-						s.SingleLine(true),
-					)
-				})
-				if subText != "" {
+			if target.Kind == AtKindProject {
+				TintedIconTile(svgLayers, 24, 6, 14, "purple")
+			} else {
+				PluginIconTile(target.ID+" "+target.Title, true, 24)
+			}
+			ui.Row().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Text(target.Title).Style(
+					s.FontSize(13.5),
+					s.FontWeight(s.Medium),
+					s.TextColor(s.Palette.Text),
+					s.SingleLine(true),
+					s.Shrink(0),
+				)
+				if !narrow && subText != "" {
 					ui.Text(subText).Style(
-						s.FontSize(11),
+						s.FontSize(12),
 						s.TextColor(s.Palette.TextMuted),
 						s.SingleLine(true),
 					)
 				}
 			})
+			if !narrow && target.CmdHint != "" {
+				ui.Text(target.CmdHint).Style(
+					s.FontSize(11.5),
+					s.TextColor(colorTextSubtle),
+					s.SingleLine(true),
+					s.Shrink(0),
+				)
+			}
+			ui.Text(typeLabel).Style(
+				s.FontSize(11.5),
+				s.TextColor(colorTextSubtle),
+				s.SingleLine(true),
+				s.Shrink(0),
+			)
 			ReactiveKeycap(sel, rowIdx, FormatIndexShortcut(rowIdx), "↵")
 		})
 	}
 }
 
 func (a *App) renderSmartIntentsList(intents []SmartIntent, sel *ui.Selector[int]) {
-	SectionHeader("上下文胶囊 · 一步回车动作", "直接输入文字可作为备注或标题")
+	SectionHeader("快捷处理", "可继续打字补充备注或标题，按回车立即执行")
 	if len(intents) == 0 {
-		EmptyStateBox("暂无可用推荐动作", "按 Esc 清空当前上下文胶囊")
+		EmptyStateBox("暂无可用推荐动作", "按 Esc 清空当前已挂入内容")
 		return
 	}
 	for i := range intents {
 		intent := intents[i]
 		rowIdx := i
+		iconSVG := svgLayers
+		iconTone := "blue"
+		switch intent.Kind {
+		case IntentArchiveMove:
+			iconSVG = svgFolderOpen
+			iconTone = "purple"
+		case IntentTodoWithFiles, IntentTodoWithImage, IntentTodoWithURL:
+			iconSVG = svgCheckCircle
+			iconTone = "green"
+		case IntentFavoriteSave:
+			iconSVG = svgBookmark
+			iconTone = "amber"
+		}
+
 		ui.Row().Style(
 			ReactiveFlatRowStyle(sel, rowIdx),
 			s.Cursor(s.CursorPointer),
@@ -2100,84 +2168,112 @@ func (a *App) renderSmartIntentsList(intents []SmartIntent, sel *ui.Selector[int
 			a.selectedIdx.Set(rowIdx)
 			a.executeSmartIntent(intent)
 		}).Children(func() {
-			PillBadge(intent.Badge, "accent").Style(s.MinWidth(s.Px(44)), s.Justify(s.Center))
-			ui.Column().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(2)).Children(func() {
+			TintedIconTile(iconSVG, 24, 6, 14, iconTone)
+			ui.Row().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(intent.Title).Style(
-					s.FontSize(13),
-					s.FontWeight(s.Medium),
-					s.TextColor(s.Palette.Text),
-					s.SingleLine(true),
+					primaryRowTitleStyle(intent.Title, s.Palette.Text, false, intent.Subtitle != ""),
 				)
-				ui.Text(intent.Subtitle).Style(
-					s.FontSize(11),
-					s.TextColor(s.Palette.TextMuted),
-					s.SingleLine(true),
-				)
+				if intent.Subtitle != "" {
+					ui.Text(intent.Subtitle).Style(
+						s.FontSize(12),
+						s.TextColor(s.Palette.TextMuted),
+						s.SingleLine(true),
+					)
+				}
 			})
+			PillBadge(intent.Badge, iconTone)
 			ReactiveKeycap(sel, rowIdx, FormatIndexShortcut(rowIdx), "↵")
 		})
 	}
 }
 
 func (a *App) renderActionPanelDialog(actionSel *ui.Selector[int]) {
-	ui.Dialog(a.actionPanelOpen, func(panel ui.Element) {
+	ui.DialogBase(a.actionPanelOpen, func(backdrop, panel ui.Element) {
+		// Raycast-style bottom-right anchored command popover right above the footer bar!
+		backdrop.Style(
+			s.Align(s.End),
+			s.Justify(s.End),
+			s.Padding(12, 12, 40, 12),
+			s.Background(s.RGBA(0, 0, 0, 0.12)),
+		)
+
 		panel.Style(
-			s.Width(s.Px(460)),
-			s.MaxWidth(s.Percent(92)),
+			s.Width(s.Px(348)),
+			s.MaxWidth(s.Percent(94)),
 			s.MaxHeight(s.Percent(82)),
-			s.Padding(12),
-			s.Gap(8),
-			s.Radius(12),
-			s.Background(s.Palette.Surface),
+			s.Padding(6),
+			s.Gap(4),
+			s.Radius(11),
+			s.Background(colorElevatedCard),
 			s.BorderWidth(1),
-			s.BorderColor(s.Palette.Border),
+			s.BorderColor(s.Palette.BorderStrong),
+			s.Shadow(popoverShadows),
+			s.Overflow(s.Clip),
 		).OnKey(func(ev ui.KeyEvent) bool {
 			return a.handleActionPanelKey(ev)
 		})
 
-		ui.Row().Style(
-			s.Width(s.Fill),
-			s.Align(s.Center),
-			s.Justify(s.SpaceBetween),
-		).Children(func() {
-			ui.Text(a.actionPanelTitle).Style(
-				s.FontSize(12),
-				s.FontWeight(s.Semibold),
-				s.TextColor(s.Palette.TextMuted),
-				s.SingleLine(true),
-			)
-			KeycapBadge("Esc")
+		// Top context header + borderless inline filter input (zero blue outline box!)
+		ui.Dynamic(func() {
+			title := strings.TrimSpace(a.actionPanelTitle.Get())
+			if title == "" {
+				return
+			}
+			ui.Row().Style(
+				s.Width(s.Fill),
+				s.Padding(4, 8, 0, 8),
+				s.Align(s.Center),
+				s.Justify(s.SpaceBetween),
+			).Children(func() {
+				ui.Text(truncateValidRunes(title, 32)).Style(
+					s.FontSize(11.5),
+					s.FontWeight(s.Semibold),
+					s.TextColor(s.Palette.TextMuted),
+					s.SingleLine(true),
+				)
+				KeycapBadge("Esc")
+			})
 		})
 
-		filterInp := ui.TextInput(a.actionQuery).
-			Placeholder("搜索动作（支持中文、英文与拼音首字母）…")
-		filterInp.AutoFocus()
-		filterInp.Style(
+		ui.Row().Style(
 			s.Width(s.Fill),
-			s.FontSize(13),
-		)
-		filterInp.OnChange(func() {
-			a.actionSelectedIdx.Set(0)
-			a.confirmGuard.Reset()
-			a.confirmArmedActionID.Set("")
+			s.Padding(5, 8),
+			s.Gap(7),
+			s.Align(s.Center),
+		).Children(func() {
+			VectorIcon(svgSearch, 13.5, s.Palette.TextMuted)
+			filterInp := ui.TextInputBase(a.actionQuery).
+				Placeholder("筛选动作（支持拼音首字母）…")
+			filterInp.AutoFocus()
+			filterInp.Style(
+				s.Grow(1),
+				s.FontSize(13),
+				s.TextColor(s.Palette.Text),
+				s.Background(s.Transparent),
+			)
+			filterInp.OnChange(func() {
+				a.actionSelectedIdx.Set(0)
+				a.confirmGuard.Reset()
+				a.confirmArmedActionID.Set("")
+			})
+			filterInp.OnKey(func(ev ui.KeyEvent) bool {
+				if filterInp.Composing() {
+					return false
+				}
+				return a.handleActionPanelKey(ev)
+			})
+			a.actionInputEl = filterInp
 		})
-		filterInp.OnKey(func(ev ui.KeyEvent) bool {
-			if filterInp.Composing() {
-				return false
-			}
-			return a.handleActionPanelKey(ev)
-		})
-		a.actionInputEl = filterInp
 
 		Hairline()
 
 		ui.ScrollView().Style(
 			s.Width(s.Fill),
-			s.MaxHeight(s.Px(310)),
+			s.MaxHeight(s.Px(260)),
 		).Children(func() {
 			ui.Column().Style(
 				s.Width(s.Fill),
-				s.Gap(3),
+				s.Gap(2),
 			).Children(func() {
 				ui.Dynamic(func() {
 					_ = a.actionRev.Get()
@@ -2209,6 +2305,10 @@ func (a *App) renderActionPanelDialog(actionSel *ui.Selector[int]) {
 
 						ui.Row().Style(
 							ReactiveFlatRowStyle(actionSel, rowIdx),
+							s.MinHeight(s.Px(33)),
+							s.Padding(5, 8),
+							s.Gap(8),
+							s.Radius(7),
 							s.Cursor(s.CursorPointer),
 						).OnClick(func() {
 							if a.actionSelectedIdx.Peek() != rowIdx {
@@ -2218,28 +2318,20 @@ func (a *App) renderActionPanelDialog(actionSel *ui.Selector[int]) {
 							}
 							a.executeActionPanelAt(rowIdx)
 						}).Children(func() {
-							ui.Column().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(2)).Children(func() {
-								ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-									ui.Text(displayTitle).Style(
-										s.FontSize(13),
-										s.FontWeight(s.Medium),
-										s.TextColor(titleColor),
-										s.SingleLine(true),
-									)
-									if isArmed {
-										PillBadge("二次确认", "danger")
-									}
-								})
-								if act.Subtitle != "" {
-									ui.Text(act.Subtitle).Style(
-										s.FontSize(11),
-										s.TextColor(s.Palette.TextMuted),
-										s.SingleLine(true),
-									)
+							ActionVectorIcon(act)
+							ui.Row().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(6), s.Align(s.Center)).Children(func() {
+								ui.Text(displayTitle).Style(
+									s.FontSize(12.5),
+									s.FontWeight(s.Medium),
+									s.TextColor(titleColor),
+									s.SingleLine(true),
+								)
+								if isArmed {
+									PillBadge("二次确认", "danger")
 								}
 							})
 							idleCap := FormatIndexShortcut(rowIdx)
-							if act.Shortcut != "" && rowIdx == 0 {
+							if act.Shortcut != "" {
 								idleCap = act.Shortcut
 							}
 							ReactiveKeycap(actionSel, rowIdx, idleCap, "↵")
@@ -2348,9 +2440,10 @@ func (a *App) renderHighResPreview(previewURL, fallbackLabel string) {
 func (a *App) renderBottomIslandBar() {
 	ui.Row().Style(
 		s.Width(s.Fill),
-		s.Height(s.Px(34)),
-		s.PaddingX(12),
+		s.Height(s.Px(32)),
+		s.PaddingX(14),
 		s.Gap(8),
+		s.Background(colorFooterBg),
 		s.Align(s.Center),
 		s.Justify(s.SpaceBetween),
 		s.Shrink(0),
@@ -2391,11 +2484,15 @@ func (a *App) renderBottomIslandBar() {
 				if out.Primary != nil {
 					a.renderIslandSlotCapsule(*out.Primary)
 				} else {
-					ui.Text("MyBox 就绪").Style(
-						s.FontSize(11),
-						s.TextColor(s.Palette.TextMuted),
-						s.SingleLine(true),
-					)
+					ui.Row().Style(s.Gap(5), s.Align(s.Center), s.Shrink(0)).Children(func() {
+						VectorIcon(svgSparkles, 12, colorFocusBlue)
+						ui.Text("MyBox").Style(
+							s.FontSize(11.5),
+							s.FontWeight(s.Medium),
+							s.TextColor(s.Palette.TextMuted),
+							s.SingleLine(true),
+						)
+					})
 				}
 				if out.Secondary != nil {
 					a.renderIslandSlotCapsule(*out.Secondary)
@@ -2406,9 +2503,9 @@ func (a *App) renderBottomIslandBar() {
 			})
 		})
 
-		// Right adaptive context shortcut hints (compact on < 520px narrow screens)
+		// Right Raycast-style interactive footer actions & keycaps
 		ui.Row().Style(
-			s.Gap(6),
+			s.Gap(8),
 			s.Align(s.Center),
 			s.Shrink(0),
 		).Children(func() {
@@ -2419,22 +2516,31 @@ func (a *App) renderBottomIslandBar() {
 				hasChips := len(a.chips.Get()) > 0
 
 				if runPID != "" {
-					renderBottomHintPair("返回主面板", "Esc")
+					renderBottomActionHint("返回主面板", "Esc", func() {
+						a.exitRunningPlugin()
+					})
 					return
 				}
 
 				if curTab == TabSettings && !hasChips {
 					if narrow {
-						renderBottomHintPair("回首页", "Esc")
+						renderBottomActionHint("回首页", "Esc", func() {
+							a.switchTab(TabApps)
+						})
 						return
 					}
 					renderBottomHintPair("切模块", "/")
-					renderBottomHintPair("回首页", "Esc")
+					renderFooterVertDivider()
+					renderBottomActionHint("回首页", "Esc", func() {
+						a.switchTab(TabApps)
+					})
 					return
 				}
 
 				if narrow {
-					renderBottomHintPair("执行", "↵")
+					renderBottomActionHint("执行", "↵", func() {
+						a.executeCurrentPrimaryAction()
+					})
 					return
 				}
 
@@ -2447,9 +2553,15 @@ func (a *App) renderBottomIslandBar() {
 				case curTab == TabPlugins:
 					primaryLabel = "进入"
 				}
-				renderBottomHintPair(primaryLabel, "↵")
-				renderBottomHintPair("动作", FormatModShortcut("K"))
+				renderBottomActionHint(primaryLabel, "↵", func() {
+					a.executeCurrentPrimaryAction()
+				})
+				renderFooterVertDivider()
+				renderBottomActionHint("动作", FormatModShortcut("K"), func() {
+					a.openActionPanelForCurrentSelection()
+				})
 				if curTab == TabTodo || curTab == TabFavorites {
+					renderFooterVertDivider()
 					renderBottomHintPair("删除", FormatModShortcut("⌫"))
 				}
 			})
@@ -2528,7 +2640,7 @@ func (a *App) summonMusicMiniFloating() {
 
 func renderBottomHintPair(label, keycap string) {
 	ui.Row().Style(
-		s.Gap(4),
+		s.Gap(5),
 		s.Align(s.Center),
 		s.Shrink(0),
 	).Children(func() {
@@ -2539,6 +2651,35 @@ func renderBottomHintPair(label, keycap string) {
 		)
 		KeycapBadge(keycap)
 	})
+}
+
+func renderBottomActionHint(label, keycap string, onClick func()) {
+	ui.Row().Style(
+		s.Gap(5),
+		s.Padding(2, 4),
+		s.Radius(5),
+		s.Align(s.Center),
+		s.Shrink(0),
+		s.Hover(s.Background(colorRowHoverBg)),
+		s.Cursor(s.CursorPointer),
+	).OnClick(onClick).Children(func() {
+		ui.Text(label).Style(
+			s.FontSize(11),
+			s.FontWeight(s.Medium),
+			s.TextColor(s.Palette.TextMuted),
+			s.SingleLine(true),
+		)
+		KeycapBadge(keycap)
+	})
+}
+
+func renderFooterVertDivider() {
+	ui.Box().Style(
+		s.Width(s.Px(1)),
+		s.Height(s.Px(12)),
+		s.Background(colorHairline),
+		s.Shrink(0),
+	)
 }
 
 func isCurrentWindowNarrow() bool {

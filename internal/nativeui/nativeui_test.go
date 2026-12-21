@@ -732,7 +732,14 @@ func TestSettingsSwitchSQLitePersistenceAutoResetAndClipboardSense(t *testing.T)
 	if h.app.tab.Peek() != TabApps {
 		t.Fatalf("expected idle >30s HandleWindowShown to auto-return to TabApps, got %s", h.app.tab.Peek())
 	}
-	if !h.app.clipHintVisible.Peek() || !tester.HasText("点此一键转为胶囊") {
+	hasClipBanner := false
+	for _, txt := range tester.Texts() {
+		if strings.Contains(txt, "剪贴板中有链接") && strings.Contains(txt, "点击一键收藏或记待办") {
+			hasClipBanner = true
+			break
+		}
+	}
+	if !h.app.clipHintVisible.Peek() || !hasClipBanner {
 		t.Fatalf("expected 5-second clipboard summon hint visible, texts=%v", tester.Texts())
 	}
 

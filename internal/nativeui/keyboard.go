@@ -1021,7 +1021,7 @@ func (a *App) openActionPanelForCurrentSelection() {
 				},
 			}
 		}
-		a.openActionPanel("smart_intents", "上下文胶囊动作", acts)
+		a.openActionPanel("smart_intents", "已带入内容动作", acts)
 		return
 	}
 

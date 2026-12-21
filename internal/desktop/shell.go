@@ -22,14 +22,14 @@ import (
 )
 
 const (
-	// PanelWidth is the default launcher window width in DIPs.
-	PanelWidth = 780
-	// PanelHeight is the default launcher window height in DIPs.
-	PanelHeight = 580
+	// PanelWidth is the default launcher window width in DIPs (Raycast/Tinycast compact 750px proportion).
+	PanelWidth = 750
+	// PanelHeight is the default launcher window height in DIPs (480px eliminates bottom blank void).
+	PanelHeight = 480
 	// PanelMinWidth is the minimum resizable width supporting compact 390px mode.
 	PanelMinWidth = 390
 	// PanelMinHeight is the minimum resizable launcher window height.
-	PanelMinHeight = 420
+	PanelMinHeight = 400
 
 	// DefaultTrayIconSize is the default template PNG dimension in pixels.
 	DefaultTrayIconSize = 22
@@ -1159,11 +1159,13 @@ func (s *Shell) buildWindowOptions() mygo.WindowOptions {
 		Position:        &mygo.Point{X: x, Y: y},
 		Hidden:          true,
 		Frameless:       true,
+		Transparent:     true,
+		Vibrancy:        mygo.VibrancyGlass,
 		Panel:           true,
 		AlwaysOnTop:     true,
 		SkipTaskbar:     true,
 		CornerRadius:    PanelCornerRadius,
-		BackgroundColor: "light-dark(#f6f5f2, #1c1c1e)",
+		BackgroundColor: "light-dark(#fafafc, #0f1115)",
 		Content:         ui.View(s.renderView),
 	}
 }

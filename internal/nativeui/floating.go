@@ -170,10 +170,12 @@ func (d *NativeFloatingDriver) OpenFloating(spec plugins.FloatingWindowSpec) err
 		Width:           spec.Width,
 		Height:          spec.Height,
 		Frameless:       true,
+		Transparent:     true,
+		Vibrancy:        mygo.VibrancyGlass,
 		AlwaysOnTop:     spec.AlwaysOnTop,
 		SkipTaskbar:     true,
-		CornerRadius:    12,
-		BackgroundColor: "light-dark(#faf9f7, #161615)",
+		CornerRadius:    14,
+		BackgroundColor: "light-dark(#fafafc, #0f1115)",
 		Content:         ui.View(viewFn),
 	})
 
@@ -492,13 +494,32 @@ func (d *NativeFloatingDriver) MusicFloatingView(id string) func() {
 
 	return func() {
 		d.mountFloatingContext(cleanID)
+		var vibrant ui.Reader[bool]
+		if c := ui.Current(); c != nil {
+			vibrant = c.Vibrancy()
+			c.Root().Style(s.Dynamic(func() s.Attr {
+				if vibrant != nil && vibrant.Get() {
+					return s.Background(s.Transparent)
+				}
+				return s.Attr{}
+			}))
+		}
 
 		ui.Column().Style(
 			s.Width(s.Fill),
 			s.Height(s.Fill),
-			s.Padding(10),
-			s.Gap(7),
-			s.Background(s.Palette.Background),
+			s.Padding(11, 12),
+			s.Gap(8),
+			s.Radius(14),
+			s.BorderWidth(1),
+			s.BorderColor(colorWindowRim),
+			s.Dynamic(func() s.Attr {
+				if vibrant != nil && vibrant.Get() {
+					return s.Background(colorVibrantCanvas)
+				}
+				return s.Background(s.Palette.Background)
+			}),
+			s.Overflow(s.Clip),
 		).Children(func() {
 			ui.Dynamic(func() {
 				ms := d.app.musicState.Get()
@@ -511,10 +532,10 @@ func (d *NativeFloatingDriver) MusicFloatingView(id string) func() {
 					curTrack = ms.Queue[ms.Index]
 				}
 
-				// Top row: cover + track title/author + todo/expand/close controls
+				// Top row: cover + track title/author + vector close button
 				ui.Row().Style(
 					s.Width(s.Fill),
-					s.Gap(8),
+					s.Gap(10),
 					s.Align(s.Center),
 				).DragWindow().Children(func() {
 					trackTitle := curTrack.Title
@@ -531,7 +552,7 @@ func (d *NativeFloatingDriver) MusicFloatingView(id string) func() {
 						trackSub = notice
 					}
 
-					d.app.ImageOrAvatar(curTrack.CoverURL, 40, 8, trackTitle, true)
+					d.app.ImageOrAvatar(curTrack.CoverURL, 38, 8, trackTitle, true)
 
 					ui.Column().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(2)).Children(func() {
 						ui.Text(trackTitle).Style(
@@ -547,8 +568,8 @@ func (d *NativeFloatingDriver) MusicFloatingView(id string) func() {
 						)
 					})
 
-					// Close button
-					renderFloatingIconBtn("×", false, func() {
+					// Close button (labeled "×" for screen readers & headless tests)
+					renderFloatingVectorBtn(svgX, "×", false, func() {
 						d.CloseUserInitiated(cleanID)
 					})
 				})
@@ -560,7 +581,7 @@ func (d *NativeFloatingDriver) MusicFloatingView(id string) func() {
 					s.Align(s.Center),
 				).Children(func() {
 					ui.Text(formatMusicClock(ms.PositionSec)).Style(
-						s.FontSize(10),
+						s.FontSize(10.5),
 						s.TextColor(s.Palette.TextMuted),
 						s.Shrink(0),
 					)
@@ -575,7 +596,7 @@ func (d *NativeFloatingDriver) MusicFloatingView(id string) func() {
 						durText = curTrack.Duration
 					}
 					ui.Text(durText).Style(
-						s.FontSize(10),
+						s.FontSize(10.5),
 						s.TextColor(s.Palette.TextMuted),
 						s.Shrink(0),
 					)
@@ -588,23 +609,25 @@ func (d *NativeFloatingDriver) MusicFloatingView(id string) func() {
 					s.Align(s.Center),
 					s.Justify(s.SpaceBetween),
 				).Children(func() {
-					// Prev / Play-Pause / Next
+					// Prev / Play-Pause / Next (crisp Lucide vector icons)
 					ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
-						renderFloatingIconBtn("⏮", false, func() {
+						renderFloatingVectorBtn(svgSkipBack, "上一首", false, func() {
 							if d.app.svc.Plugins != nil {
 								d.app.svc.Plugins.MusicPrev()
 							}
 						})
-						playGlyph := "▶"
+						playSVG := svgPlay
+						playLbl := "播放"
 						if ms.Playing {
-							playGlyph = "⏸"
+							playSVG = svgPause
+							playLbl = "暂停"
 						}
-						renderFloatingIconBtn(playGlyph, true, func() {
+						renderFloatingVectorBtn(playSVG, playLbl, true, func() {
 							if d.app.svc.Plugins != nil {
 								d.app.svc.Plugins.MusicToggle()
 							}
 						})
-						renderFloatingIconBtn("⏭", false, func() {
+						renderFloatingVectorBtn(svgSkipForward, "下一首", false, func() {
 							if d.app.svc.Plugins != nil {
 								d.app.svc.Plugins.MusicNext()
 							}
@@ -613,11 +636,11 @@ func (d *NativeFloatingDriver) MusicFloatingView(id string) func() {
 
 					// Mute / Add Todo / Queue expand toggle
 					ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
-						muteLabel := "静音"
+						muteSVG := svgVolume
 						if ms.Muted {
-							muteLabel = "已静音"
+							muteSVG = svgVolumeMute
 						}
-						renderFilterChip(muteLabel, ms.Muted, func() {
+						renderFloatingVectorBtn(muteSVG, "静音", ms.Muted, func() {
 							if d.app.svc.Plugins != nil {
 								vol := ms.Volume
 								if vol <= 0 {
@@ -779,13 +802,32 @@ func (d *NativeFloatingDriver) EditorFloatingView(id string) func() {
 
 	return func() {
 		d.mountFloatingContext(cleanID)
+		var vibrant ui.Reader[bool]
+		if c := ui.Current(); c != nil {
+			vibrant = c.Vibrancy()
+			c.Root().Style(s.Dynamic(func() s.Attr {
+				if vibrant != nil && vibrant.Get() {
+					return s.Background(s.Transparent)
+				}
+				return s.Attr{}
+			}))
+		}
 
 		ui.Column().Style(
 			s.Width(s.Fill),
 			s.Height(s.Fill),
-			s.Padding(10),
+			s.Padding(10, 12),
 			s.Gap(6),
-			s.Background(s.Palette.Background),
+			s.Radius(14),
+			s.BorderWidth(1),
+			s.BorderColor(colorWindowRim),
+			s.Dynamic(func() s.Attr {
+				if vibrant != nil && vibrant.Get() {
+					return s.Background(colorVibrantCanvas)
+				}
+				return s.Background(s.Palette.Background)
+			}),
+			s.Overflow(s.Clip),
 		).Children(func() {
 			// Top header bar
 			ui.Row().Style(
@@ -806,8 +848,9 @@ func (d *NativeFloatingDriver) EditorFloatingView(id string) func() {
 						sub = notice
 					}
 					ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+						VectorIcon(svgStickyNote, 13.5, colorAmber)
 						ui.Text(title).Style(
-							s.FontSize(12),
+							s.FontSize(12.5),
 							s.FontWeight(s.Semibold),
 							s.TextColor(s.Palette.Text),
 						)
@@ -822,7 +865,7 @@ func (d *NativeFloatingDriver) EditorFloatingView(id string) func() {
 					renderFilterChip("转待办", false, func() {
 						d.convertFloatingNoteToTodo(rec)
 					})
-					renderFloatingIconBtn("×", false, func() {
+					renderFloatingVectorBtn(svgX, "×", false, func() {
 						d.CloseUserInitiated(cleanID)
 					})
 				})
@@ -830,14 +873,19 @@ func (d *NativeFloatingDriver) EditorFloatingView(id string) func() {
 
 			Hairline()
 
-			// Bidirectional live-synced multi-line editor
-			ta := ui.TextArea(rec.textSig).
+			// Bidirectional live-synced multi-line editor (borderless Raycast Quick Note style!)
+			ta := ui.TextAreaBase(rec.textSig).
 				Placeholder("随手输入想法或待办草稿，与主面板实时同步保存…")
 			ta.AutoFocus()
 			ta.Style(
 				s.Width(s.Fill),
 				s.Grow(1),
-				s.FontSize(13),
+				s.Padding(4, 2),
+				s.Background(s.Transparent),
+				s.BorderWidth(0),
+				s.FontSize(13.5),
+				s.LineHeight(1.55),
+				s.TextColor(s.Palette.Text),
 			)
 			ta.OnChange(func() {
 				val := rec.textSig.Peek()
@@ -876,28 +924,24 @@ func (d *NativeFloatingDriver) convertFloatingNoteToTodo(rec *floatingWinRecord)
 	d.app.showReceipt("已转入待办：" + truncateValidRunes(title, 18))
 }
 
-func renderFloatingIconBtn(glyph string, primary bool, onClick func()) {
+func renderFloatingVectorBtn(svg *ui.SVG, label string, primary bool, onClick func()) {
 	bg := colorNeutralSoftBg
-	fg := s.Palette.Text
+	fg := s.Palette.TextMuted
 	if primary {
 		bg = colorFocusSoftBg
 		fg = colorFocusBlue
 	}
-	ui.Row().Style(
+	ui.ButtonBase().Label(label).Style(
 		s.Width(s.Px(26)),
 		s.Height(s.Px(24)),
 		s.Radius(6),
 		s.Background(bg),
+		s.Hover(s.Background(colorRowActiveBg)),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.Cursor(s.CursorPointer),
 		s.Shrink(0),
 	).OnClick(onClick).Children(func() {
-		ui.Text(glyph).Style(
-			s.FontSize(12),
-			s.FontWeight(s.Semibold),
-			s.TextColor(fg),
-			s.SingleLine(true),
-		)
+		VectorIcon(svg, 12.5, fg)
 	})
 }

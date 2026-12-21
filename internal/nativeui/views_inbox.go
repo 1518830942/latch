@@ -121,7 +121,7 @@ func (a *App) renderTodoView(q string, sel *ui.Selector[int]) {
 		})
 	})
 
-	SectionHeader("极简万能待办", "回车切换完成 · 支持截图灯箱与本地文件挂载")
+	SectionHeader("待办清单", "回车切换完成 · 支持截图预览与文件挂载")
 
 	trimmedQ := strings.TrimSpace(q)
 	if len(sum.Items) == 0 {
@@ -132,41 +132,44 @@ func (a *App) renderTodoView(q string, sel *ui.Selector[int]) {
 			).OnClick(func() {
 				a.executeCurrentPrimaryAction()
 			}).Children(func() {
-				PillBadge("新建", "accent")
-				ui.Column().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(2)).Children(func() {
+				TintedIconTile(svgPlus, 24, 6, 14, "green")
+				ui.Row().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(8), s.Align(s.Center)).Children(func() {
 					ui.Text(fmt.Sprintf("将「%s」新建为一条待办事项", trimmedQ)).Style(
-						s.FontSize(13),
+						s.FontSize(13.5),
 						s.FontWeight(s.Medium),
 						s.TextColor(s.Palette.Text),
 						s.SingleLine(true),
 					)
-					ui.Text("直接按 ↵ 一步创建，零弹窗打断").Style(
-						s.FontSize(11),
-						s.TextColor(s.Palette.TextMuted),
-						s.SingleLine(true),
-					)
 				})
+				ui.Text("新建").Style(
+					s.FontSize(11.5),
+					s.TextColor(colorTextSubtle),
+					s.Shrink(0),
+				)
 				ReactiveKeycap(sel, 0, "↵", "↵")
 			})
 			return
 		}
-		EmptyStateBox("暂无待办事项", "在顶部输入框敲入文字按 ↵ 新建，或直接粘贴截图/拖入文件一步入库")
+		EmptyStateBox("暂无待办事项", "在顶部输入框敲入文字按 ↵ 新建，或粘贴截图 / 拖入文件一步入库")
 		return
 	}
 
+	narrow := isCurrentWindowNarrow()
 	for i := range sum.Items {
 		item := sum.Items[i]
 		rowIdx := i
 		isDone := item.Status == todo.StatusDone
 
-		checkMark := "○"
+		checkSVG := svgCircle
 		checkColor := s.Palette.TextMuted
 		titleColor := s.Palette.Text
 		if isDone {
-			checkMark = "✓"
+			checkSVG = svgCheckCircle
 			checkColor = colorSuccess
 			titleColor = s.Palette.TextMuted
 		}
+		hasAtts := len(item.Attachments) > 0
+		note := strings.TrimSpace(item.Note)
 
 		ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 			ui.Row().Style(
@@ -179,37 +182,43 @@ func (a *App) renderTodoView(q string, sel *ui.Selector[int]) {
 				ui.Row().Style(
 					s.Width(s.Px(22)),
 					s.Height(s.Px(22)),
-					s.Radius(999),
-					s.Background(colorNeutralSoftBg),
 					s.Align(s.Center),
 					s.Justify(s.Center),
 					s.Shrink(0),
 				).Children(func() {
-					ui.Text(checkMark).Style(
-						s.FontSize(12),
-						s.FontWeight(s.Bold),
-						s.TextColor(checkColor),
-					)
+					VectorIcon(checkSVG, 17, checkColor)
 				})
 
-				ui.Column().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(3)).Children(func() {
-					ui.Text(item.Title).Style(
-						s.FontSize(13),
-						s.FontWeight(s.Medium),
-						s.TextColor(titleColor),
-						s.SingleLine(true),
-					)
-					if strings.TrimSpace(item.Note) != "" {
-						ui.Text(item.Note).Style(
-							s.FontSize(11),
-							s.TextColor(s.Palette.TextMuted),
-							s.SingleLine(true),
+				if !hasAtts {
+					ui.Row().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(8), s.Align(s.Center)).Children(func() {
+						ui.Text(item.Title).Style(
+							primaryRowTitleStyle(item.Title, titleColor, narrow, note != ""),
 						)
-					}
-					if len(item.Attachments) > 0 {
+						if !narrow && note != "" {
+							ui.Text(note).Style(
+								s.FontSize(12),
+								s.TextColor(s.Palette.TextMuted),
+								s.SingleLine(true),
+							)
+						}
+					})
+				} else {
+					ui.Column().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(4)).Children(func() {
+						ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+							ui.Text(item.Title).Style(
+								primaryRowTitleStyle(item.Title, titleColor, narrow, note != ""),
+							)
+							if !narrow && note != "" {
+								ui.Text(note).Style(
+									s.FontSize(12),
+									s.TextColor(s.Palette.TextMuted),
+									s.SingleLine(true),
+								)
+							}
+						})
 						a.renderTodoInlineAttachments(item)
-					}
-				})
+					})
+				}
 
 				ReactiveKeycap(sel, rowIdx, FormatIndexShortcut(rowIdx), "↵")
 			})
@@ -299,8 +308,9 @@ func (a *App) renderTodoInlineAttachments(item todo.Item) {
 func (a *App) renderDetachMiniButton(todoID, attID string) {
 	ui.Row().Style(
 		s.PaddingX(3),
+		s.Align(s.Center),
 		s.Cursor(s.CursorPointer),
-	).OnClick(func() {
+	).Label("移除附件").OnClick(func() {
 		if a.svc.Todo == nil {
 			return
 		}
@@ -311,27 +321,22 @@ func (a *App) renderDetachMiniButton(todoID, attID string) {
 		a.bumpDataRev()
 		a.showReceipt("已移除附件")
 	}).Children(func() {
-		ui.Text("×").Style(
-			s.FontSize(11),
-			s.TextColor(s.Palette.TextMuted),
-			s.SingleLine(true),
-		)
+		VectorIcon(svgX, 11, s.Palette.TextMuted)
 	})
 }
 
 func (a *App) renderTodoAttachDrawer(item todo.Item) {
 	ui.Row().Style(
 		s.Width(s.Fill),
-		s.Padding(8),
+		s.Padding(8, 10),
 		s.Gap(6),
-		s.Radius(8),
-		s.Background(s.Palette.Surface),
+		s.Radius(10),
+		s.Background(colorElevatedCard),
 		s.BorderWidth(1),
-		s.BorderColor(s.Palette.Border),
+		s.BorderColor(colorHairline),
 		s.Align(s.Center),
 	).Children(func() {
-		inp := ui.TextInput(a.todoAttachInput).
-			Placeholder("输入本地文件路径或 https:// 网页链接并回车挂载…").
+		inp := CleanTextInput(a.todoAttachInput, "输入本地文件路径或 https:// 网页链接并回车挂载…").
 			OnSubmit(func() {
 				a.submitTodoAttach(item.ID)
 			})
@@ -581,31 +586,38 @@ func (a *App) renderFavoritesView(q string, sel *ui.Selector[int]) {
 		a.renderFavoritesImportDrawer()
 	}
 
-	SectionHeader("三端收藏箱", fmt.Sprintf("当前显示 %d 条", len(res.Items)))
+	SectionHeader("收藏箱", fmt.Sprintf("%d 条", len(res.Items)))
 
 	if len(res.Items) == 0 {
-		EmptyStateBox("当前筛选下暂无收藏内容", "可直接将抖音、知乎、小红书分享文案粘贴到顶部指令框回车入库")
+		EmptyStateBox("当前筛选下暂无收藏内容", "直接将抖音、知乎、小红书分享口令粘贴到顶部输入框按回车即可入库")
 		return
 	}
 
+	narrow := isCurrentWindowNarrow()
 	for i := range res.Items {
 		item := res.Items[i]
 		rowIdx := i
 		platLabel := favPlatformShortName(item.Platform)
 		platTone := "neutral"
+		iconTone := "neutral"
 		if item.Status == favorites.StatusUnread {
 			platTone = "accent"
+			switch item.Platform {
+			case netutil.PlatformDouyin:
+				iconTone = "rose"
+			case netutil.PlatformZhihu:
+				iconTone = "blue"
+			case netutil.PlatformXiaohongshu:
+				iconTone = "rose"
+			default:
+				iconTone = "cyan"
+			}
 		}
 
-		var subParts []string
-		if item.Author != "" {
-			subParts = append(subParts, item.Author)
+		inlineMeta := strings.TrimSpace(item.Note)
+		if inlineMeta == "" && item.Author != "" {
+			inlineMeta = item.Author
 		}
-		if item.Note != "" {
-			subParts = append(subParts, item.Note)
-		}
-		subParts = append(subParts, cleanURLDisplayLabel(item.CanonicalURL, item.Platform))
-		sub := strings.Join(subParts, " · ")
 
 		ui.Row().Style(
 			ReactiveFlatRowStyle(sel, rowIdx),
@@ -620,26 +632,26 @@ func (a *App) renderFavoritesView(q string, sel *ui.Selector[int]) {
 				a.bumpDataRev()
 			}
 		}).Children(func() {
-			PillBadge(platLabel, platTone)
-			ui.Column().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(2)).Children(func() {
-				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-					ui.Text(item.Title).Style(
-						s.FontSize(13),
-						s.FontWeight(s.Medium),
-						s.TextColor(s.Palette.Text),
+			TintedIconTile(svgBookmark, 24, 6, 13.5, iconTone)
+			ui.Row().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Text(item.Title).Style(
+					primaryRowTitleStyle(item.Title, s.Palette.Text, narrow, inlineMeta != ""),
+				)
+				if !narrow && inlineMeta != "" {
+					ui.Text(inlineMeta).Style(
+						s.FontSize(12),
+						s.TextColor(s.Palette.TextMuted),
 						s.SingleLine(true),
 					)
-					// Restrained 7-day dusty indicator: shown strictly when unread >= 7 days.
-					if item.IsDusty {
-						PillBadge(fmt.Sprintf("已放 %d 天", item.DaysIdle), "dusty")
-					}
-				})
-				ui.Text(sub).Style(
-					s.FontSize(11),
-					s.TextColor(s.Palette.TextMuted),
-					s.SingleLine(true),
-				)
+				}
 			})
+			// Restrained 7-day dusty indicator: shown strictly when unread >= 7 days.
+			if item.IsDusty {
+				PillBadge(fmt.Sprintf("已放 %d 天", item.DaysIdle), "dusty")
+			}
+			if !narrow {
+				PillBadge(platLabel, platTone)
+			}
 			ReactiveKeycap(sel, rowIdx, FormatIndexShortcut(rowIdx), "↵")
 		})
 	}
@@ -648,12 +660,12 @@ func (a *App) renderFavoritesView(q string, sel *ui.Selector[int]) {
 func (a *App) renderFavoritesImportDrawer() {
 	ui.Column().Style(
 		s.Width(s.Fill),
-		s.Padding(10),
+		s.Padding(10, 12),
 		s.Gap(8),
-		s.Radius(8),
-		s.Background(s.Palette.Surface),
+		s.Radius(10),
+		s.Background(colorElevatedCard),
 		s.BorderWidth(1),
-		s.BorderColor(s.Palette.Border),
+		s.BorderColor(colorHairline),
 	).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
 			ui.Text("收藏分享口令或导入浏览器书签 HTML").Style(s.FontSize(12), s.FontWeight(s.Semibold))
@@ -664,8 +676,7 @@ func (a *App) renderFavoritesImportDrawer() {
 		})
 
 		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
-			pasteInp := ui.TextInput(a.favPasteInput).
-				Placeholder("粘贴抖音 / 知乎 / 小红书分享口令或网页链接…").
+			pasteInp := CleanTextInput(a.favPasteInput, "粘贴抖音 / 知乎 / 小红书分享口令或网页链接…").
 				OnSubmit(func() {
 					a.submitFavoritePaste()
 				})
@@ -677,8 +688,7 @@ func (a *App) renderFavoritesImportDrawer() {
 				return a.HandleKeyEvent(ev, keySourceDrawerInput)
 			})
 
-			noteInp := ui.TextInput(a.favNoteInput).
-				Placeholder("备注（可选）").
+			noteInp := CleanTextInput(a.favNoteInput, "备注（可选）").
 				OnSubmit(func() {
 					a.submitFavoritePaste()
 				})
@@ -698,8 +708,7 @@ func (a *App) renderFavoritesImportDrawer() {
 		Hairline()
 
 		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
-			htmlInp := ui.TextInput(a.favBookmarkPathInput).
-				Placeholder("输入浏览器导出的书签 HTML 文件本地路径…").
+			htmlInp := CleanTextInput(a.favBookmarkPathInput, "输入浏览器导出的书签 HTML 文件本地路径…").
 				OnSubmit(func() {
 					a.submitFavoriteBookmarkImport()
 				})

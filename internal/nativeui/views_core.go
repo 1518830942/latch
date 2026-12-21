@@ -2,6 +2,7 @@ package nativeui
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -22,6 +23,10 @@ type homeEntry struct {
 	title        string
 	subtitle     string
 	iconURL      string
+	pluginID     string
+	fallbackIcon *ui.SVG
+	fallbackTone string
+	kindLabel    string
 	badgeText    string
 	badgeTone    string
 	accentAvatar bool
@@ -57,13 +62,6 @@ func (a *App) buildHomeEntries(rawQuery string) []homeEntry {
 
 	appendApp := func(item apps.AppItem) {
 		appItem := item
-		sub := appItem.DisplayPath
-		if appItem.IsVirtualPath || osopen.IsVirtualAppPath(appItem.Path) {
-			sub = "系统应用"
-		} else if strings.TrimSpace(sub) == "" {
-			sub = appItem.Path
-		}
-
 		badgeText := ""
 		badgeTone := "neutral"
 		if appItem.Latched {
@@ -102,8 +100,9 @@ func (a *App) buildHomeEntries(rawQuery string) []homeEntry {
 		entries = append(entries, homeEntry{
 			id:           "app:" + targetKey,
 			title:        appItem.Name,
-			subtitle:     sub,
+			subtitle:     "",
 			iconURL:      appItem.IconURL,
+			kindLabel:    "应用",
 			badgeText:    badgeText,
 			badgeTone:    badgeTone,
 			accentAvatar: false,
@@ -161,7 +160,9 @@ func (a *App) buildHomeEntries(rawQuery string) []homeEntry {
 		entries = append(entries, homeEntry{
 			id:           "plugin:" + match.PluginID + ":" + match.FeatureCode,
 			title:        match.PluginName,
-			subtitle:     match.Explain + " · @" + match.Cmd,
+			subtitle:     match.Explain,
+			pluginID:     match.PluginID,
+			kindLabel:    "@" + match.Cmd,
 			badgeText:    "插件",
 			badgeTone:    "accent",
 			accentAvatar: true,
@@ -256,7 +257,10 @@ func (a *App) buildHomeEntries(rawQuery string) []homeEntry {
 			homeEntry{
 				id:           "fallback:new_todo",
 				title:        fmt.Sprintf("将「%s」记为新待办", q),
-				subtitle:     "一步回车存入极简待办清单",
+				subtitle:     "",
+				fallbackIcon: svgPlus,
+				fallbackTone: "green",
+				kindLabel:    "待办",
 				badgeText:    "待办",
 				badgeTone:    "accent",
 				accentAvatar: true,
@@ -280,7 +284,10 @@ func (a *App) buildHomeEntries(rawQuery string) []homeEntry {
 			homeEntry{
 				id:           "fallback:search_files",
 				title:        fmt.Sprintf("在本地文件中搜索「%s」", q),
-				subtitle:     "切换到文件搜索模块检索本地磁盘",
+				subtitle:     "",
+				fallbackIcon: svgFolder,
+				fallbackTone: "cyan",
+				kindLabel:    "文件",
 				badgeText:    "文件",
 				badgeTone:    "neutral",
 				accentAvatar: false,
@@ -309,14 +316,19 @@ func (a *App) buildHomeEntries(rawQuery string) []homeEntry {
 
 func (a *App) renderAppsHomeView(q string, sel *ui.Selector[int]) {
 	entries := a.buildHomeEntries(q)
+	narrow := isCurrentWindowNarrow()
 	if strings.TrimSpace(q) == "" {
-		SectionHeader("常用应用与快捷功能", "输入 / 切模块 · @ 唤起插件与项目")
+		hint := "/ 切模块 · @ 调插件"
+		if narrow {
+			hint = ""
+		}
+		SectionHeader("建议", hint)
 	} else {
-		SectionHeader("搜索结果", fmt.Sprintf("共 %d 项", len(entries)))
+		SectionHeader("最佳匹配", fmt.Sprintf("%d 项", len(entries)))
 	}
 
 	if len(entries) == 0 {
-		EmptyStateBox("暂无已索引应用", "可直接输入关键词新建待办，或输入 /wj 搜索本地文件、@bz 打开音乐")
+		EmptyStateBox("暂无已索引应用", "可直接输入文字新建待办，或输入 /wj 搜文件、@bz 听音乐")
 		return
 	}
 
@@ -332,27 +344,39 @@ func (a *App) renderAppsHomeView(q string, sel *ui.Selector[int]) {
 				entry.runPrimary()
 			}
 		}).Children(func() {
-			a.ImageOrAvatar(entry.iconURL, 28, 7, entry.title, entry.accentAvatar)
-			ui.Column().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(2)).Children(func() {
-				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-					ui.Text(entry.title).Style(
-						s.FontSize(13),
-						s.FontWeight(s.Medium),
-						s.TextColor(s.Palette.Text),
-						s.SingleLine(true),
-					)
-					if entry.badgeText != "" {
-						PillBadge(entry.badgeText, entry.badgeTone)
-					}
-				})
-				if entry.subtitle != "" {
+			switch {
+			case entry.fallbackIcon != nil:
+				TintedIconTile(entry.fallbackIcon, 24, 6, 14, entry.fallbackTone)
+			case entry.pluginID != "":
+				PluginIconTile(entry.pluginID+" "+entry.title, true, 24)
+			default:
+				a.ImageOrAvatar(entry.iconURL, 24, 6, entry.title, entry.accentAvatar)
+			}
+
+			ui.Row().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Text(entry.title).Style(
+					primaryRowTitleStyle(entry.title, s.Palette.Text, narrow, entry.subtitle != ""),
+				)
+				if !narrow && entry.subtitle != "" {
 					ui.Text(entry.subtitle).Style(
-						s.FontSize(11),
+						s.FontSize(12),
 						s.TextColor(s.Palette.TextMuted),
 						s.SingleLine(true),
 					)
 				}
 			})
+
+			if !narrow && entry.pluginID == "" && entry.fallbackIcon == nil && entry.badgeText != "" {
+				PillBadge(entry.badgeText, entry.badgeTone)
+			}
+			if !narrow && entry.kindLabel != "" {
+				ui.Text(entry.kindLabel).Style(
+					s.FontSize(11.5),
+					s.TextColor(colorTextSubtle),
+					s.SingleLine(true),
+					s.Shrink(0),
+				)
+			}
 			ReactiveKeycap(sel, rowIdx, FormatIndexShortcut(rowIdx), "↵")
 		})
 	}
@@ -444,13 +468,14 @@ func (a *App) renderFilesView(q string, sel *ui.Selector[int]) {
 		return
 	}
 
+	narrow := isCurrentWindowNarrow()
 	for i := range res.Items {
 		item := res.Items[i]
 		rowIdx := i
-		badge := fileKindShortLabel(item)
-		sub := item.Dir
+		shortDir := shortenDisplayDir(item.Dir)
+		rightMeta := "文件夹"
 		if !item.IsDir {
-			sub = item.Dir + " · " + formatHumanBytes(int(item.Size))
+			rightMeta = formatHumanBytes(int(item.Size))
 		}
 
 		ui.Row().Style(
@@ -464,20 +489,27 @@ func (a *App) renderFilesView(q string, sel *ui.Selector[int]) {
 				}
 			}
 		}).Children(func() {
-			renderFallbackAvatar(26, 6, badge, item.IsDir)
-			ui.Column().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(2)).Children(func() {
+			FileKindIconTile(item.Kind, item.Ext, item.IsDir, 24)
+			ui.Row().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(item.Name).Style(
-					s.FontSize(13),
-					s.FontWeight(s.Medium),
-					s.TextColor(s.Palette.Text),
-					s.SingleLine(true),
+					primaryRowTitleStyle(item.Name, s.Palette.Text, narrow, shortDir != ""),
 				)
-				ui.Text(sub).Style(
-					s.FontSize(11),
-					s.TextColor(s.Palette.TextMuted),
-					s.SingleLine(true),
-				)
+				if !narrow && shortDir != "" {
+					ui.Text(shortDir).Style(
+						s.FontSize(12),
+						s.TextColor(s.Palette.TextMuted),
+						s.SingleLine(true),
+					)
+				}
 			})
+			if !narrow {
+				ui.Text(rightMeta).Style(
+					s.FontSize(11.5),
+					s.TextColor(colorTextSubtle),
+					s.SingleLine(true),
+					s.Shrink(0),
+				)
+			}
 			ReactiveKeycap(sel, rowIdx, FormatIndexShortcut(rowIdx), "↵")
 		})
 	}
@@ -486,12 +518,12 @@ func (a *App) renderFilesView(q string, sel *ui.Selector[int]) {
 func (a *App) renderFilesRootsDrawer(st filesearch.Status) {
 	ui.Column().Style(
 		s.Width(s.Fill),
-		s.Padding(10),
+		s.Padding(10, 12),
 		s.Gap(8),
-		s.Radius(8),
-		s.Background(s.Palette.Surface),
+		s.Radius(10),
+		s.Background(colorElevatedCard),
 		s.BorderWidth(1),
-		s.BorderColor(s.Palette.Border),
+		s.BorderColor(colorHairline),
 	).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
 			ui.Text("索引目录管理").Style(s.FontSize(12), s.FontWeight(s.Semibold))
@@ -507,8 +539,7 @@ func (a *App) renderFilesRootsDrawer(st filesearch.Status) {
 		})
 
 		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
-			inp := ui.TextInput(a.newRootInput).
-				Placeholder("输入文件夹绝对路径并回车添加…").
+			inp := CleanTextInput(a.newRootInput, "输入文件夹绝对路径并回车添加…").
 				OnSubmit(func() {
 					a.submitAddIndexRoot()
 				})
@@ -856,6 +887,7 @@ func (a *App) renderVaultView(q string, sel *ui.Selector[int]) {
 		return
 	}
 
+	narrow := isCurrentWindowNarrow()
 	for i := range docs {
 		doc := docs[i]
 		rowIdx := i
@@ -882,33 +914,32 @@ func (a *App) renderVaultView(q string, sel *ui.Selector[int]) {
 				}
 			}
 		}).Children(func() {
-			docBadge := strings.TrimPrefix(strings.TrimSpace(doc.Ext), ".")
-			if docBadge == "" {
-				docBadge = doc.DocName
-			}
-			renderFallbackAvatar(26, 6, docBadge, true)
-			ui.Column().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(2)).Children(func() {
-				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-					ui.Text(doc.DocName+doc.Ext).Style(
-						s.FontSize(13),
-						s.FontWeight(s.Medium),
-						s.TextColor(s.Palette.Text),
+			FileKindIconTile("doc", doc.Ext, false, 24)
+			ui.Row().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(7), s.Align(s.Center)).Children(func() {
+				fullDocTitle := doc.DocName + doc.Ext
+				ui.Text(fullDocTitle).Style(
+					primaryRowTitleStyle(fullDocTitle, s.Palette.Text, narrow, sub != ""),
+				)
+				PillBadge("v"+doc.ActiveVersionLabel, "accent")
+				if doc.ActiveMissing {
+					PillBadge("[文件已移走]", "danger")
+				}
+				if !narrow && sub != "" {
+					ui.Text(sub).Style(
+						s.FontSize(12),
+						s.TextColor(s.Palette.TextMuted),
 						s.SingleLine(true),
 					)
-					PillBadge("v"+doc.ActiveVersionLabel, "accent")
-					if len(doc.Versions) > 1 {
-						PillBadge(fmt.Sprintf("共 %d 版", len(doc.Versions)), "neutral")
-					}
-					if doc.ActiveMissing {
-						PillBadge("[文件已移走]", "danger")
-					}
-				})
-				ui.Text(sub).Style(
-					s.FontSize(11),
-					s.TextColor(s.Palette.TextMuted),
-					s.SingleLine(true),
-				)
+				}
 			})
+			if !narrow && len(doc.Versions) > 1 {
+				ui.Text(fmt.Sprintf("共 %d 版", len(doc.Versions))).Style(
+					s.FontSize(11.5),
+					s.TextColor(colorTextSubtle),
+					s.SingleLine(true),
+					s.Shrink(0),
+				)
+			}
 			ReactiveKeycap(sel, rowIdx, FormatIndexShortcut(rowIdx), "↵")
 		})
 	}
@@ -917,12 +948,12 @@ func (a *App) renderVaultView(q string, sel *ui.Selector[int]) {
 func (a *App) renderVaultProjectsDrawer(projects []vault.VaultProject, pendingFile string) {
 	ui.Column().Style(
 		s.Width(s.Fill),
-		s.Padding(10),
+		s.Padding(10, 12),
 		s.Gap(8),
-		s.Radius(8),
-		s.Background(s.Palette.Surface),
+		s.Radius(10),
+		s.Background(colorElevatedCard),
 		s.BorderWidth(1),
-		s.BorderColor(s.Palette.Border),
+		s.BorderColor(colorHairline),
 	).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
 			ui.Text("归档项目管理（扫描或绑定本地目录）").Style(s.FontSize(12), s.FontWeight(s.Semibold))
@@ -948,8 +979,7 @@ func (a *App) renderVaultProjectsDrawer(projects []vault.VaultProject, pendingFi
 
 		// 1. Two-level base directory scanner
 		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
-			scanInp := ui.TextInput(a.vaultScanBaseInput).
-				Placeholder("一键扫描根目录（自动识别 <根目录>/<部门>/<项目>）…").
+			scanInp := CleanTextInput(a.vaultScanBaseInput, "一键扫描根目录（自动识别 <根目录>/<部门>/<项目>）…").
 				OnSubmit(func() {
 					a.submitVaultScanBaseDir()
 				})
@@ -967,7 +997,7 @@ func (a *App) renderVaultProjectsDrawer(projects []vault.VaultProject, pendingFi
 
 		// 2. Manual bind form
 		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
-			deptInp := ui.TextInput(a.vaultNewDept).Placeholder("部门名称")
+			deptInp := CleanTextInput(a.vaultNewDept, "部门名称")
 			deptInp.Style(s.Width(s.Px(110)))
 			deptInp.OnKey(func(ev ui.KeyEvent) bool {
 				if deptInp.Composing() {
@@ -976,7 +1006,7 @@ func (a *App) renderVaultProjectsDrawer(projects []vault.VaultProject, pendingFi
 				return a.HandleKeyEvent(ev, keySourceDrawerInput)
 			})
 
-			projInp := ui.TextInput(a.vaultNewProj).Placeholder("项目名称")
+			projInp := CleanTextInput(a.vaultNewProj, "项目名称")
 			projInp.Style(s.Width(s.Px(130)))
 			projInp.OnKey(func(ev ui.KeyEvent) bool {
 				if projInp.Composing() {
@@ -985,8 +1015,7 @@ func (a *App) renderVaultProjectsDrawer(projects []vault.VaultProject, pendingFi
 				return a.HandleKeyEvent(ev, keySourceDrawerInput)
 			})
 
-			dirInp := ui.TextInput(a.vaultNewDir).
-				Placeholder("本地项目文件夹路径…").
+			dirInp := CleanTextInput(a.vaultNewDir, "本地项目文件夹路径…").
 				OnSubmit(func() {
 					a.submitVaultAddProject()
 				})
@@ -1121,12 +1150,12 @@ func (a *App) renderVaultArchiveDrawer(projects []vault.VaultProject) {
 
 	ui.Column().Style(
 		s.Width(s.Fill),
-		s.Padding(10),
+		s.Padding(10, 12),
 		s.Gap(8),
-		s.Radius(8),
-		s.Background(s.Palette.Surface),
+		s.Radius(10),
+		s.Background(colorElevatedCard),
 		s.BorderWidth(1),
-		s.BorderColor(s.Palette.Border),
+		s.BorderColor(colorHairline),
 	).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
 			ui.Text("文件归档入库").Style(s.FontSize(12), s.FontWeight(s.Semibold))
@@ -1155,7 +1184,7 @@ func (a *App) renderVaultArchiveDrawer(projects []vault.VaultProject) {
 			}
 		})
 
-		srcInp := ui.TextInput(a.vaultArchiveSrc).Placeholder("源文件路径…")
+		srcInp := CleanTextInput(a.vaultArchiveSrc, "源文件路径…")
 		srcInp.Style(s.Width(s.Fill))
 		srcInp.OnChange(func() {
 			src := strings.TrimSpace(a.vaultArchiveSrc.Peek())
@@ -1179,7 +1208,7 @@ func (a *App) renderVaultArchiveDrawer(projects []vault.VaultProject) {
 		})
 
 		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
-			docInp := ui.TextInput(a.vaultArchiveDocName).Placeholder("文档名")
+			docInp := CleanTextInput(a.vaultArchiveDocName, "文档名")
 			docInp.Style(s.Grow(1), s.MinWidth(s.Px(140)))
 			docInp.OnKey(func(ev ui.KeyEvent) bool {
 				if docInp.Composing() {
@@ -1188,7 +1217,7 @@ func (a *App) renderVaultArchiveDrawer(projects []vault.VaultProject) {
 				return a.HandleKeyEvent(ev, keySourceDrawerInput)
 			})
 
-			verInp := ui.TextInput(a.vaultArchiveVer).Placeholder("版本号（如 1.0）")
+			verInp := CleanTextInput(a.vaultArchiveVer, "版本号（如 1.0）")
 			verInp.Style(s.Width(s.Px(110)))
 			verInp.OnKey(func(ev ui.KeyEvent) bool {
 				if verInp.Composing() {
@@ -1197,8 +1226,7 @@ func (a *App) renderVaultArchiveDrawer(projects []vault.VaultProject) {
 				return a.HandleKeyEvent(ev, keySourceDrawerInput)
 			})
 
-			noteInp := ui.TextInput(a.vaultArchiveNote).
-				Placeholder("版本备注（可选）…").
+			noteInp := CleanTextInput(a.vaultArchiveNote, "版本备注（可选）…").
 				OnSubmit(func() {
 					a.submitVaultFileIn(projects)
 				})
@@ -1404,6 +1432,7 @@ func (a *App) renderSettingsView() {
 	curSC := a.shortcutInput.Get()
 	conflictErr := a.shortcutConflictMsg.Get()
 	curAutoReset := a.prefAutoResetSec.Get()
+	narrow := isCurrentWindowNarrow()
 
 	var view settings.View
 	if a.svc.Settings != nil {
@@ -1415,13 +1444,10 @@ func (a *App) renderSettingsView() {
 		view.PresetShortcuts = []string{"Alt+Space", "CmdOrCtrl+Shift+Space", "Alt+Q"}
 	}
 
-	ui.Column().Style(s.Width(s.Fill), s.Gap(8), s.Padding(2)).Children(func() {
-		// 1. Pinned Top Card: Software Version & Update
-		a.renderUpdaterSettingsCard(upSt)
-
-		// 2. Appearance Theme Card
-		renderSettingsCard("外观与主题", func() {
+	renderThemeAndAutoResetCard := func() {
+		renderSettingsCard("外观与自动归位", func() {
 			ui.Row().Style(s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
+				ui.Text("主题：").Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 				themeOpts := []struct {
 					label string
 					val   string
@@ -1437,24 +1463,43 @@ func (a *App) renderSettingsView() {
 					})
 				}
 			})
-		})
 
-		// 3. Global Hotkey & Presets Card
+			ui.Row().Style(s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
+				ui.Text("失焦回首页：").Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
+				resetOpts := []struct {
+					label string
+					sec   int
+				}{
+					{"关闭", 0},
+					{"30 秒", 30},
+					{"60 秒", 60},
+					{"5 分钟", 300},
+				}
+				for _, ro := range resetOpts {
+					opt := ro
+					renderFilterChip(opt.label, curAutoReset == opt.sec, func() {
+						a.applyAutoResetPreference(opt.sec)
+					})
+				}
+			})
+		})
+	}
+
+	renderHotkeyCard := func() {
 		renderSettingsCard("全局唤起快捷键", func() {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
-				scInp := ui.TextInput(a.shortcutInput).
-					Placeholder(ShortcutInputPlaceholder()).
+				scInp := CleanTextInput(a.shortcutInput, ShortcutInputPlaceholder()).
 					OnSubmit(func() {
 						a.saveShortcutSetting(a.shortcutInput.Peek())
 					})
 				scInp.Style(s.Grow(1))
-				ui.PrimaryButton("保存快捷键").OnClick(func() {
+				ui.PrimaryButton("保存").OnClick(func() {
 					a.saveShortcutSetting(a.shortcutInput.Peek())
 				})
 			})
 
-			ui.Row().Style(s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
-				ui.Text("常用预设：").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+			ui.Row().Style(s.Gap(5), s.Wrap(true), s.Align(s.Center)).Children(func() {
+				ui.Text("预设：").Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 				for _, preset := range view.PresetShortcuts {
 					p := preset
 					disp := FormatDisplayShortcut(p)
@@ -1467,48 +1512,50 @@ func (a *App) renderSettingsView() {
 
 			if conflictErr != "" {
 				ui.Text(sanitizeConflictMessageForOS(conflictErr)).Style(
-					s.FontSize(12),
+					s.FontSize(11.5),
 					s.FontWeight(s.Medium),
 					s.TextColor(colorDanger),
 				)
 			}
 		})
+	}
 
-		// 4. Behavior Switches & Auto-Return Duration Card (strictly ui.Switch + ui.Watch, zero .OnClick override!)
+	ui.Column().Style(s.Width(s.Fill), s.Gap(7), s.Padding(2, 4)).Children(func() {
+		// 1. Pinned Top Compact Card: Software Version & Update
+		a.renderUpdaterSettingsCard(upSt)
+
+		// 2. Responsive 2-column grid on desktop (750px) so ALL settings fit without clipping!
+		if narrow {
+			renderThemeAndAutoResetCard()
+			renderHotkeyCard()
+		} else {
+			ui.Row().Style(s.Width(s.Fill), s.Gap(7), s.Align(s.Stretch)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(s.Px(0))).Children(renderThemeAndAutoResetCard)
+				ui.Column().Style(s.Grow(1), s.MinWidth(s.Px(0))).Children(renderHotkeyCard)
+			})
+		}
+
+		// 3. Behavior Switches Card (2×2 grid on desktop, strictly ui.Switch + ui.Watch!)
 		renderSettingsCard("窗口与自动化偏好", func() {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
-				ui.Switch(a.prefHideOnBlur, "失焦后自动收起窗口")
-				ui.Switch(a.prefOpenAtLogin, "开机自动启动")
-				ui.Switch(a.prefClipboardSense, "呼出时轻感知剪贴板内容")
-				ui.Switch(a.prefAllowAnyWebFav, "收藏箱允许保存任意网页链接")
-			})
-
-			Hairline()
-
-			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
-				ui.Text("失焦后自动回到首页").Style(
-					s.FontSize(12),
-					s.FontWeight(s.Medium),
-					s.TextColor(s.Palette.Text),
-				)
-				ui.Row().Style(s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
-					resetOpts := []struct {
-						label string
-						sec   int
-					}{
-						{"关闭", 0},
-						{"30 秒", 30},
-						{"60 秒", 60},
-						{"5 分钟", 300},
-					}
-					for _, ro := range resetOpts {
-						opt := ro
-						renderFilterChip(opt.label, curAutoReset == opt.sec, func() {
-							a.applyAutoResetPreference(opt.sec)
-						})
-					}
+			if narrow {
+				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+					ui.Switch(a.prefHideOnBlur, "失焦后自动收起窗口")
+					ui.Switch(a.prefOpenAtLogin, "开机自动启动")
+					ui.Switch(a.prefClipboardSense, "呼出时轻感知剪贴板内容")
+					ui.Switch(a.prefAllowAnyWebFav, "收藏箱允许保存任意网页链接")
 				})
-			})
+			} else {
+				ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
+					ui.Column().Style(s.Grow(1), s.Gap(6)).Children(func() {
+						ui.Switch(a.prefHideOnBlur, "失焦后自动收起窗口")
+						ui.Switch(a.prefClipboardSense, "呼出时轻感知剪贴板内容")
+					})
+					ui.Column().Style(s.Grow(1), s.Gap(6)).Children(func() {
+						ui.Switch(a.prefOpenAtLogin, "开机自动启动")
+						ui.Switch(a.prefAllowAnyWebFav, "收藏箱允许保存任意网页链接")
+					})
+				})
+			}
 		})
 	})
 }
@@ -1519,6 +1566,7 @@ func (a *App) renderUpdaterSettingsCard(st updater.State) {
 			s.Width(s.Fill),
 			s.Align(s.Center),
 			s.Justify(s.SpaceBetween),
+			s.Wrap(true),
 			s.Gap(8),
 		).Children(func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -1546,20 +1594,42 @@ func (a *App) renderUpdaterSettingsCard(st updater.State) {
 			if st.Phase == updater.PhaseChecking {
 				checkLabel = "正在检查…"
 			}
-			ui.Button(checkLabel).Disabled(busy).OnClick(func() {
-				a.triggerManualUpdateCheck()
+
+			ui.Row().Style(s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
+				switch st.Phase {
+				case updater.PhaseAvailable:
+					if st.CanInAppInstall {
+						ui.PrimaryButton("立即更新").OnClick(func() {
+							a.triggerUpdateInstall()
+						})
+					}
+				case updater.PhaseReady:
+					ui.PrimaryButton("立即重启升级").OnClick(func() {
+						if a.svc.Updater != nil {
+							if err := a.svc.Updater.ApplyAndRelaunch(); err != nil {
+								a.showError(err.Error())
+							}
+						}
+					})
+				}
+				ui.Button(checkLabel).Disabled(busy).OnClick(func() {
+					a.triggerManualUpdateCheck()
+				})
+				ui.Button("打开发布页").OnClick(func() {
+					a.openUpdaterReleasePage()
+				})
 			})
 		})
 
 		if st.RolledBackFrom != "" {
 			ui.Row().Style(
 				s.Width(s.Fill),
-				s.Padding(8),
+				s.Padding(6, 8),
 				s.Radius(6),
 				s.Background(colorDangerSoftBg),
 			).Children(func() {
 				ui.Text(fmt.Sprintf("检测到上次升级 v%s 启动未完成，已自动回退至当前稳定版本", st.RolledBackFrom)).Style(
-					s.FontSize(12),
+					s.FontSize(11.5),
 					s.TextColor(colorDanger),
 				)
 			})
@@ -1567,7 +1637,7 @@ func (a *App) renderUpdaterSettingsCard(st updater.State) {
 
 		if st.Phase == updater.PhaseDownloading {
 			pct := SafeProgressPercent(st.ProgressPercent, st.DownloadedBytes, st.TotalBytes)
-			ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
 				ui.ProgressBar(float64(pct) / 100.0).Style(s.Width(s.Fill))
 				ui.Text(fmt.Sprintf("下载进度 %d%%", pct)).Style(
 					s.FontSize(11),
@@ -1579,43 +1649,17 @@ func (a *App) renderUpdaterSettingsCard(st updater.State) {
 		if strings.TrimSpace(st.ReleaseNotes) != "" &&
 			(st.Phase == updater.PhaseAvailable || st.Phase == updater.PhaseDownloading || st.Phase == updater.PhaseReady) {
 			ui.Text(st.ReleaseNotes).Style(
-				s.FontSize(12),
+				s.FontSize(11.5),
 				s.TextColor(s.Palette.TextMuted),
 			)
 		}
 
 		if st.Error != "" {
 			ui.Text(st.Error).Style(
-				s.FontSize(12),
+				s.FontSize(11.5),
 				s.TextColor(colorDanger),
 			)
 		}
-
-		ui.Row().Style(s.Gap(8), s.Wrap(true), s.Align(s.Center)).Children(func() {
-			switch st.Phase {
-			case updater.PhaseAvailable:
-				if st.CanInAppInstall {
-					ui.PrimaryButton("立即更新").OnClick(func() {
-						a.triggerUpdateInstall()
-					})
-				}
-				ui.Button("打开发布页").OnClick(func() {
-					a.openUpdaterReleasePage()
-				})
-			case updater.PhaseReady:
-				ui.PrimaryButton("立即重启升级").OnClick(func() {
-					if a.svc.Updater != nil {
-						if err := a.svc.Updater.ApplyAndRelaunch(); err != nil {
-							a.showError(err.Error())
-						}
-					}
-				})
-			default:
-				ui.Button("打开发布页").OnClick(func() {
-					a.openUpdaterReleasePage()
-				})
-			}
-		})
 	})
 }
 
@@ -1701,15 +1745,15 @@ func (a *App) applyAutoResetPreference(sec int) {
 func renderSettingsCard(title string, content func()) {
 	ui.Column().Style(
 		s.Width(s.Fill),
-		s.Padding(9),
-		s.Gap(6),
+		s.Padding(10, 12),
+		s.Gap(7),
 		s.Radius(10),
-		s.Background(s.Palette.Surface),
+		s.Background(colorElevatedCard),
 		s.BorderWidth(1),
-		s.BorderColor(s.Palette.Border),
+		s.BorderColor(colorHairline),
 	).Children(func() {
 		ui.Text(title).Style(
-			s.FontSize(12),
+			s.FontSize(11.5),
 			s.FontWeight(s.Semibold),
 			s.TextColor(s.Palette.TextMuted),
 		)
@@ -1720,23 +1764,28 @@ func renderSettingsCard(title string, content func()) {
 func renderFilterChip(label string, active bool, onClick func()) {
 	bg := colorNeutralSoftBg
 	fg := s.Palette.TextMuted
+	borderCol := s.Transparent
 	weight := s.Medium
 	if active {
 		bg = colorFocusSoftBg
 		fg = colorFocusBlue
+		borderCol = colorFocusSoftBg
 		weight = s.Semibold
 	}
 	ui.Row().Style(
 		s.Height(s.Px(24)),
 		s.PaddingX(9),
-		s.Radius(999),
+		s.Radius(6),
 		s.Background(bg),
+		s.BorderWidth(1),
+		s.BorderColor(borderCol),
+		s.Hover(s.Background(colorRowActiveBg)),
 		s.Align(s.Center),
 		s.Cursor(s.CursorPointer),
 		s.Shrink(0),
 	).OnClick(onClick).Children(func() {
 		ui.Text(label).Style(
-			s.FontSize(11),
+			s.FontSize(11.5),
 			s.FontWeight(weight),
 			s.TextColor(fg),
 			s.SingleLine(true),
@@ -1747,26 +1796,52 @@ func renderFilterChip(label string, active bool, onClick func()) {
 func renderCompactActionChip(label string, active bool, onClick func()) {
 	bg := colorNeutralSoftBg
 	fg := s.Palette.Text
+	borderCol := colorHairline
 	if active {
 		bg = colorFocusSoftBg
 		fg = colorFocusBlue
+		borderCol = colorFocusSoftBg
 	}
 	ui.Row().Style(
 		s.Height(s.Px(24)),
-		s.PaddingX(10),
+		s.PaddingX(9),
 		s.Radius(6),
 		s.Background(bg),
+		s.BorderWidth(1),
+		s.BorderColor(borderCol),
+		s.Hover(s.Background(colorRowActiveBg)),
 		s.Align(s.Center),
 		s.Cursor(s.CursorPointer),
 		s.Shrink(0),
 	).OnClick(onClick).Children(func() {
 		ui.Text(label).Style(
-			s.FontSize(11),
+			s.FontSize(11.5),
 			s.FontWeight(s.Medium),
 			s.TextColor(fg),
 			s.SingleLine(true),
 		)
 	})
+}
+
+func shortenDisplayDir(dir string) string {
+	clean := strings.TrimSpace(dir)
+	if clean == "" {
+		return ""
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		if clean == home {
+			return "~"
+		}
+		if strings.HasPrefix(clean, home+string(filepath.Separator)) {
+			clean = "~" + clean[len(home):]
+		}
+	}
+	normalized := filepath.ToSlash(clean)
+	parts := strings.Split(strings.Trim(normalized, "/"), "/")
+	if !strings.HasPrefix(normalized, "~") && len(parts) > 2 {
+		return "…/" + strings.Join(parts[len(parts)-2:], "/")
+	}
+	return normalized
 }
 
 func fileKindShortLabel(item filesearch.FileItem) string {

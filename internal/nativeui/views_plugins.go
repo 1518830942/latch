@@ -73,13 +73,14 @@ func (a *App) renderPluginsCenterView(q string, sel *ui.Selector[int]) {
 		a.renderPluginInstallDrawer()
 	}
 
-	SectionHeader("插件中心", "回车打开已启用插件 · 动作面板支持启停与卸载")
+	SectionHeader("插件扩展", "回车打开已启用插件 · 动作面板支持启停与卸载")
 
 	if len(list) == 0 {
 		EmptyStateBox("未找到匹配的插件", "尝试更换关键词，或点击右上角「导入本地插件」安装新扩展")
 		return
 	}
 
+	narrow := isCurrentWindowNarrow()
 	for i := range list {
 		p := list[i]
 		rowIdx := i
@@ -87,15 +88,12 @@ func (a *App) renderPluginsCenterView(q string, sel *ui.Selector[int]) {
 		var cmdTriggers []string
 		for _, f := range p.Manifest.Features {
 			for _, c := range f.Cmds {
-				if len(cmdTriggers) < 4 {
+				if len(cmdTriggers) < 2 {
 					cmdTriggers = append(cmdTriggers, "@"+c)
 				}
 			}
 		}
-		sub := p.Manifest.Description
-		if len(cmdTriggers) > 0 {
-			sub = strings.Join(cmdTriggers, "  ") + " · " + sub
-		}
+		cmdHint := strings.Join(cmdTriggers, " ")
 
 		ui.Row().Style(
 			ReactiveFlatRowStyle(sel, rowIdx),
@@ -104,37 +102,35 @@ func (a *App) renderPluginsCenterView(q string, sel *ui.Selector[int]) {
 			a.selectedIdx.Set(rowIdx)
 			a.executeListPrimaryAtIndex(rowIdx)
 		}).Children(func() {
-			renderFallbackAvatar(28, 7, p.Manifest.Name, p.Enabled)
-			ui.Column().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(2)).Children(func() {
-				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-					ui.Text(p.Manifest.Name).Style(
-						s.FontSize(13),
-						s.FontWeight(s.Medium),
-						s.TextColor(s.Palette.Text),
-						s.SingleLine(true),
-					)
-					ui.Text("v"+p.Manifest.Version).Style(
-						s.FontSize(11),
+			PluginIconTile(p.Manifest.ID+" "+p.Manifest.Name, p.Enabled, 24)
+			ui.Row().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Text(p.Manifest.Name).Style(
+					primaryRowTitleStyle(p.Manifest.Name, s.Palette.Text, narrow, p.Manifest.Description != ""),
+				)
+				if !narrow && p.Manifest.Description != "" {
+					ui.Text(p.Manifest.Description).Style(
+						s.FontSize(12),
 						s.TextColor(s.Palette.TextMuted),
 						s.SingleLine(true),
 					)
-					if p.IsBuiltin {
-						PillBadge("内置", "neutral")
-					} else {
-						PillBadge("外部", "receipt")
-					}
-					if p.Enabled {
-						PillBadge("已启用", "success")
-					} else {
-						PillBadge("已停用", "neutral")
-					}
-				})
-				ui.Text(sub).Style(
-					s.FontSize(11),
-					s.TextColor(s.Palette.TextMuted),
-					s.SingleLine(true),
-				)
+				}
 			})
+			if !narrow && cmdHint != "" {
+				ui.Text(cmdHint).Style(
+					s.FontSize(11.5),
+					s.TextColor(colorTextSubtle),
+					s.SingleLine(true),
+					s.Shrink(0),
+				)
+			}
+			if !p.IsBuiltin {
+				PillBadge("外部", "receipt")
+			}
+			if !p.Enabled {
+				PillBadge("已停用", "neutral")
+			} else if !narrow {
+				PillBadge("已启用", "success")
+			}
 			ReactiveKeycap(sel, rowIdx, FormatIndexShortcut(rowIdx), "↵")
 		})
 	}
@@ -143,12 +139,12 @@ func (a *App) renderPluginsCenterView(q string, sel *ui.Selector[int]) {
 func (a *App) renderPluginInstallDrawer() {
 	ui.Column().Style(
 		s.Width(s.Fill),
-		s.Padding(10),
+		s.Padding(10, 12),
 		s.Gap(8),
-		s.Radius(8),
-		s.Background(s.Palette.Surface),
+		s.Radius(10),
+		s.Background(colorElevatedCard),
 		s.BorderWidth(1),
-		s.BorderColor(s.Palette.Border),
+		s.BorderColor(colorHairline),
 	).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
 			ui.Text("导入本地插件目录（包含 plugin.json 与入口脚本）").Style(s.FontSize(12), s.FontWeight(s.Semibold))
@@ -159,8 +155,7 @@ func (a *App) renderPluginInstallDrawer() {
 		})
 
 		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
-			inp := ui.TextInput(a.pluginInstallDirInput).
-				Placeholder("输入本地插件目录路径并回车安装…").
+			inp := CleanTextInput(a.pluginInstallDirInput, "输入本地插件目录路径并回车安装…").
 				OnSubmit(func() {
 					a.submitPluginInstall()
 				})
@@ -308,9 +303,9 @@ func (a *App) renderRunningPluginView(pSel *ui.Selector[int]) {
 	ui.Column().Style(
 		s.Width(s.Fill),
 		s.Gap(8),
-		s.Padding(4),
+		s.Padding(4, 6),
 	).Children(func() {
-		// 1. Plugin header bar with title, status, and top-level actions
+		// 1. Sleek plugin toolbar with leading vector badge, status, and compact action chips
 		ui.Row().Style(
 			s.Width(s.Fill),
 			s.Gap(8),
@@ -319,39 +314,29 @@ func (a *App) renderRunningPluginView(pSel *ui.Selector[int]) {
 			s.Justify(s.SpaceBetween),
 		).Children(func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Grow(1), s.MinWidth(s.Px(0))).Children(func() {
-				ui.Button("← 返回").OnClick(func() {
-					a.exitRunningPlugin()
-				})
-				ui.Column().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(1)).Children(func() {
-					ui.Text(title).Style(
-						s.FontSize(14),
-						s.FontWeight(s.Semibold),
-						s.TextColor(s.Palette.Text),
+				PluginIconTile(runPID+" "+title, true, 24)
+				ui.Text(title).Style(
+					s.FontSize(13.5),
+					s.FontWeight(s.Semibold),
+					s.TextColor(s.Palette.Text),
+					s.SingleLine(true),
+				)
+				if strings.TrimSpace(pv.Status) != "" {
+					ui.Text(pv.Status).Style(
+						s.FontSize(11.5),
+						s.TextColor(s.Palette.TextMuted),
 						s.SingleLine(true),
 					)
-					if strings.TrimSpace(pv.Status) != "" {
-						ui.Text(pv.Status).Style(
-							s.FontSize(11),
-							s.TextColor(s.Palette.TextMuted),
-							s.SingleLine(true),
-						)
-					}
-				})
+				}
 			})
 
 			if len(pv.Actions) > 0 {
 				ui.Row().Style(s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
 					for _, rawAct := range pv.Actions {
 						act := rawAct
-						if act.Primary {
-							ui.PrimaryButton(act.Label).OnClick(func() {
-								a.dispatchPluginAction(runPID, act.ID, "")
-							})
-						} else {
-							ui.Button(act.Label).OnClick(func() {
-								a.dispatchPluginAction(runPID, act.ID, "")
-							})
-						}
+						renderCompactActionChip(act.Label, act.Primary, func() {
+							a.dispatchPluginAction(runPID, act.ID, "")
+						})
 					}
 				})
 			}
@@ -362,14 +347,14 @@ func (a *App) renderRunningPluginView(pSel *ui.Selector[int]) {
 			banner := *pv.Banner
 			ui.Row().Style(
 				s.Width(s.Fill),
-				s.PaddingX(10),
-				s.PaddingY(7),
+				s.Padding(6, 10),
 				s.Gap(8),
 				s.Radius(8),
 				s.Background(colorFocusSoftBg),
 				s.Align(s.Center),
 				s.Justify(s.SpaceBetween),
 			).Children(func() {
+				VectorIcon(svgMusic, 13.5, colorFocusBlue)
 				ui.Text(banner.Text).Style(
 					s.FontSize(12),
 					s.FontWeight(s.Medium),
@@ -378,14 +363,14 @@ func (a *App) renderRunningPluginView(pSel *ui.Selector[int]) {
 					s.SingleLine(true),
 				)
 				if banner.ActionID != "" && banner.ActionLabel != "" {
-					ui.Button(banner.ActionLabel).OnClick(func() {
+					renderCompactActionChip(banner.ActionLabel, false, func() {
 						a.dispatchPluginAction(runPID, banner.ActionID, "")
 					})
 				}
 			})
 		}
 
-		// 3. Optional plugin Search bar & hot-word capsules
+		// 3. Optional plugin Search bar & hot-word capsules (zero browser blue box!)
 		if pv.Search != nil {
 			spec := *pv.Search
 			btnLabel := strings.TrimSpace(spec.ButtonLabel)
@@ -394,18 +379,36 @@ func (a *App) renderRunningPluginView(pSel *ui.Selector[int]) {
 			}
 			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
-					sInp := ui.TextInput(a.pluginSearchText).
-						Placeholder(spec.Placeholder).
-						OnSubmit(func() {
-							a.dispatchPluginSearch(runPID, a.pluginSearchText.Peek())
+					ui.Row().Style(
+						s.Grow(1),
+						s.MinHeight(s.Px(32)),
+						s.PaddingX(10),
+						s.Gap(8),
+						s.Radius(8),
+						s.Background(colorInputSurface),
+						s.BorderWidth(1),
+						s.BorderColor(colorHairline),
+						s.Align(s.Center),
+					).Children(func() {
+						VectorIcon(svgSearch, 14, s.Palette.TextMuted)
+						sInp := ui.TextInputBase(a.pluginSearchText).
+							Placeholder(spec.Placeholder).
+							OnSubmit(func() {
+								a.dispatchPluginSearch(runPID, a.pluginSearchText.Peek())
+							})
+						sInp.AutoFocus()
+						sInp.Style(
+							s.Grow(1),
+							s.FontSize(13),
+							s.TextColor(s.Palette.Text),
+							s.Background(s.Transparent),
+						)
+						sInp.OnKey(func(ev ui.KeyEvent) bool {
+							if sInp.Composing() {
+								return false
+							}
+							return a.HandleKeyEvent(ev, keySourcePluginInput)
 						})
-					sInp.AutoFocus()
-					sInp.Style(s.Grow(1))
-					sInp.OnKey(func(ev ui.KeyEvent) bool {
-						if sInp.Composing() {
-							return false
-						}
-						return a.HandleKeyEvent(ev, keySourcePluginInput)
 					})
 					ui.PrimaryButton(btnLabel).OnClick(func() {
 						a.dispatchPluginSearch(runPID, a.pluginSearchText.Peek())
@@ -426,16 +429,24 @@ func (a *App) renderRunningPluginView(pSel *ui.Selector[int]) {
 			})
 		}
 
-		// 4. Optional multi-line note Editor (bidirectionally synced with floating editor window)
+		// 4. Optional multi-line note Editor (borderless Raycast Quick Note pad, zero bright blue box!)
 		if pv.Editor != nil {
 			edSpec := *pv.Editor
-			ta := ui.TextArea(a.pluginEditorText).
+			ta := ui.TextAreaBase(a.pluginEditorText).
 				Placeholder(edSpec.Placeholder).
-				Lines(10, 18)
+				Lines(10, 16)
 			ta.AutoFocus()
 			ta.Style(
 				s.Width(s.Fill),
-				s.FontSize(13),
+				s.Padding(10, 12),
+				s.Radius(9),
+				s.Background(colorInputSurface),
+				s.BorderWidth(1),
+				s.BorderColor(colorHairline),
+				s.Focused(s.BorderColor(s.Palette.BorderStrong)),
+				s.FontSize(13.5),
+				s.LineHeight(1.55),
+				s.TextColor(s.Palette.Text),
 			)
 			ta.OnChange(func() {
 				a.dispatchPluginEditorInput(runPID, a.pluginEditorText.Peek())
@@ -458,7 +469,7 @@ func (a *App) renderRunningPluginView(pSel *ui.Selector[int]) {
 					s.Gap(10),
 					s.Align(s.Center),
 				).Children(func() {
-					a.ImageOrAvatar(it.CoverURL, 36, 6, it.Title, false)
+					a.ImageOrAvatar(it.CoverURL, 34, 6, it.Title, false)
 					ui.Column().Style(s.Grow(1), s.MinWidth(s.Px(0)), s.Gap(2)).Children(func() {
 						ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 							ui.Text(it.Title).Style(
@@ -473,7 +484,7 @@ func (a *App) renderRunningPluginView(pSel *ui.Selector[int]) {
 						})
 						if it.Subtitle != "" {
 							ui.Text(it.Subtitle).Style(
-								s.FontSize(11),
+								s.FontSize(11.5),
 								s.TextColor(s.Palette.TextMuted),
 								s.SingleLine(true),
 							)
@@ -481,18 +492,12 @@ func (a *App) renderRunningPluginView(pSel *ui.Selector[int]) {
 					})
 
 					if len(it.Actions) > 0 {
-						ui.Row().Style(s.Gap(4), s.Shrink(0), s.Align(s.Center)).Children(func() {
+						ui.Row().Style(s.Gap(5), s.Shrink(0), s.Align(s.Center)).Children(func() {
 							for _, rawAct := range it.Actions {
 								act := rawAct
-								if act.Primary {
-									ui.PrimaryButton(act.Label).OnClick(func() {
-										a.dispatchPluginAction(runPID, act.ID, it.ID)
-									})
-								} else {
-									ui.Button(act.Label).OnClick(func() {
-										a.dispatchPluginAction(runPID, act.ID, it.ID)
-									})
-								}
+								renderCompactActionChip(act.Label, act.Primary, func() {
+									a.dispatchPluginAction(runPID, act.ID, it.ID)
+								})
 							}
 						})
 					}

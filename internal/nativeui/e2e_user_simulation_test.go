@@ -1819,7 +1819,7 @@ func TestE2EVisualGalleryScreenshots(t *testing.T) {
 	stack.uiApp.updateState.Set(stack.updaterSvc.State())
 	stack.uiApp.RequestRefreshAll()
 
-	tester := ui.NewTester(stack.uiApp.MainView, 780, 580)
+	tester := ui.NewTester(stack.uiApp.MainView, 750, 480)
 	defer tester.Close()
 
 	// Wait for file indexing & background app icons to load into memory cache.
@@ -1881,27 +1881,27 @@ func TestE2EVisualGalleryScreenshots(t *testing.T) {
 	stack.uiApp.updateState.Set(idleUpState)
 	tester.Frame()
 
-	// 01. 780x580 Light Home Apps + Bottom Music Dynamic Island
+	// 01. 750x480 Light Home Apps + Bottom Music Dynamic Island
 	applyVisualTheme(stack.uiApp, tester, false)
-	saveTesterShot(t, exportDir, "01_home_apps_light.png", tester, 780, 580)
+	saveTesterShot(t, exportDir, "01_home_apps_light.png", tester, 750, 480)
 
-	// 02. 780x580 Dark Home Apps
+	// 02. 750x480 Dark Home Apps
 	applyVisualTheme(stack.uiApp, tester, true)
-	saveTesterShot(t, exportDir, "02_home_apps_dark.png", tester, 780, 580)
+	saveTesterShot(t, exportDir, "02_home_apps_dark.png", tester, 750, 480)
 
-	// 03. 780x580 Light "/" Slash Menu
+	// 03. 750x480 Light "/" Slash Menu
 	applyVisualTheme(stack.uiApp, tester, false)
 	stack.uiApp.query.Set("/")
 	stack.uiApp.overlaySelectedIdx.Set(1)
-	saveTesterShot(t, exportDir, "03_slash_menu_light.png", tester, 780, 580)
+	saveTesterShot(t, exportDir, "03_slash_menu_light.png", tester, 750, 480)
 
-	// 04. 780x580 Dark "@" Plugin & Project Overlay
+	// 04. 750x480 Dark "@" Plugin & Project Overlay
 	applyVisualTheme(stack.uiApp, tester, true)
 	stack.uiApp.query.Set("@")
 	stack.uiApp.overlaySelectedIdx.Set(0)
-	saveTesterShot(t, exportDir, "04_at_menu_dark.png", tester, 780, 580)
+	saveTesterShot(t, exportDir, "04_at_menu_dark.png", tester, 750, 480)
 
-	// 05. 780x580 Light File Context Capsule + One-Enter SmartIntents + Purple Receipt Pill
+	// 05. 750x480 Light File Context Capsule + One-Enter SmartIntents + Purple Receipt Pill
 	applyVisualTheme(stack.uiApp, tester, false)
 	stack.uiApp.query.Set("")
 	dropCandidate := filepath.Join(rootTmp, "官网视觉规范.pdf")
@@ -1910,53 +1910,53 @@ func TestE2EVisualGalleryScreenshots(t *testing.T) {
 	tester.Frame()
 	stack.uiApp.vaultProjectFilter.Set(p1.ID)
 	stack.uiApp.showReceipt("已归档 财务决算报告 v1.1 至 产品部/官网改版")
-	saveTesterShot(t, exportDir, "05_context_chips_intents_light.png", tester, 780, 580)
+	saveTesterShot(t, exportDir, "05_context_chips_intents_light.png", tester, 750, 480)
 
-	// 06. 780x580 Light Two-Stage Backspace Red Armed Highlight
+	// 06. 750x480 Light Two-Stage Backspace Red Armed Highlight
 	tester.Key(0, ui.KeyBackspace)
-	saveTesterShot(t, exportDir, "06_chip_backspace_armed_light.png", tester, 780, 580)
+	saveTesterShot(t, exportDir, "06_chip_backspace_armed_light.png", tester, 750, 480)
 
 	// Clear context chips & receipt before standard module views.
 	stack.uiApp.clearChipsAndQuery()
 	stack.uiApp.vaultProjectFilter.Set("")
 	stack.uiApp.receiptUntil.Set(time.Time{})
 
-	// 07. 780x580 Dark ⌘K Unified Action Panel
+	// 07. 750x480 Dark ⌘K Unified Action Panel
 	applyVisualTheme(stack.uiApp, tester, true)
 	stack.uiApp.switchTab(TabFiles)
 	tester.Frame()
 	stack.uiApp.openActionPanelForCurrentSelection()
-	saveTesterShot(t, exportDir, "07_action_panel_dark.png", tester, 780, 580)
+	saveTesterShot(t, exportDir, "07_action_panel_dark.png", tester, 750, 480)
 	stack.uiApp.closeActionPanel()
 
-	// 08. 780x580 Light Instant File Search Results
+	// 08. 750x480 Light Instant File Search Results
 	applyVisualTheme(stack.uiApp, tester, false)
 	stack.uiApp.switchTab(TabFiles)
-	saveTesterShot(t, exportDir, "08_filesearch_light.png", tester, 780, 580)
+	saveTesterShot(t, exportDir, "08_filesearch_light.png", tester, 750, 480)
 
-	// 09. 780x580 Light Department Multi-Version Vault
+	// 09. 750x480 Light Department Multi-Version Vault
 	stack.uiApp.switchTab(TabVault)
-	saveTesterShot(t, exportDir, "09_vault_versions_light.png", tester, 780, 580)
+	saveTesterShot(t, exportDir, "09_vault_versions_light.png", tester, 750, 480)
 
-	// 10. 780x580 Light Universal Todo with Decoded Thumbnails & Attachments
+	// 10. 750x480 Light Universal Todo with Decoded Thumbnails & Attachments
 	stack.uiApp.switchTab(TabTodo)
 	waitForCondition(t, tester, 3*time.Second, "todo thumbnails decoded", func() bool {
 		return stack.uiApp.imgLoader.getCached(attImg1.PreviewURL) != nil &&
 			stack.uiApp.imgLoader.getCached(attImg2.PreviewURL) != nil
 	})
-	saveTesterShot(t, exportDir, "10_todo_thumbnails_light.png", tester, 780, 580)
+	saveTesterShot(t, exportDir, "10_todo_thumbnails_light.png", tester, 750, 480)
 
-	// 11. 780x580 Dark Multi-Platform Favorites with >= 7d Amber Dusty Dots
+	// 11. 750x480 Dark Multi-Platform Favorites with >= 7d Amber Dusty Dots
 	applyVisualTheme(stack.uiApp, tester, true)
 	stack.uiApp.switchTab(TabFavorites)
-	saveTesterShot(t, exportDir, "11_favorites_dusty_dark.png", tester, 780, 580)
+	saveTesterShot(t, exportDir, "11_favorites_dusty_dark.png", tester, 750, 480)
 
-	// 12. 780x580 Light Plugins Center
+	// 12. 750x480 Light Plugins Center
 	applyVisualTheme(stack.uiApp, tester, false)
 	stack.uiApp.switchTab(TabPlugins)
-	saveTesterShot(t, exportDir, "12_plugins_center_light.png", tester, 780, 580)
+	saveTesterShot(t, exportDir, "12_plugins_center_light.png", tester, 750, 480)
 
-	// 13. 780x580 Dark Bilibili Music Plugin Search List
+	// 13. 750x480 Dark Bilibili Music Plugin Search List
 	applyVisualTheme(stack.uiApp, tester, true)
 	stack.uiApp.enterPlugin("bili-music", "bili-music", "周杰伦 Live")
 	waitForCondition(t, tester, 6*time.Second, "bili-music search list & all 3 covers decoded", func() bool {
@@ -1979,24 +1979,24 @@ func TestE2EVisualGalleryScreenshots(t *testing.T) {
 		pv := stack.uiApp.activePluginView.Peek()
 		return pv.Banner != nil && len(pv.Items) >= 3
 	})
-	saveTesterShot(t, exportDir, "13_plugin_bili_music_dark.png", tester, 780, 580)
+	saveTesterShot(t, exportDir, "13_plugin_bili_music_dark.png", tester, 750, 480)
 	stack.uiApp.exitRunningPlugin()
 
-	// 14. 780x580 Light Quick Notes Plugin Editor
+	// 14. 750x480 Light Quick Notes Plugin Editor
 	applyVisualTheme(stack.uiApp, tester, false)
 	stack.uiApp.enterPlugin("quick-notes", "quick-notes", "")
 	noteSample := "周五产品研发同步要点\n\n1. 极速文件搜索已完成 CRC32C 快照冷启动毫秒级恢复；\n2. 部门项目归档支持平铺多版本一键切换选用版；\n3. 置顶便签悬浮小窗与主面板编辑框双向实时同步。"
 	stack.uiApp.pluginEditorText.Set(noteSample)
 	stack.uiApp.dispatchPluginEditorInput("quick-notes", noteSample)
 	stack.uiApp.dispatchPluginAction("quick-notes", "open-float", "")
-	saveTesterShot(t, exportDir, "14_plugin_quick_notes_light.png", tester, 780, 580)
+	saveTesterShot(t, exportDir, "14_plugin_quick_notes_light.png", tester, 750, 480)
 	stack.uiApp.exitRunningPlugin()
 
-	// 15. 780x580 Dark Settings with Pinned Top Update Card & Crisp White-Text Primary Buttons
+	// 15. 750x480 Dark Settings with Pinned Top Update Card & Crisp White-Text Primary Buttons
 	applyVisualTheme(stack.uiApp, tester, true)
 	stack.uiApp.updateState.Set(availUpState)
 	stack.uiApp.switchTab(TabSettings)
-	saveTesterShot(t, exportDir, "15_settings_update_dark.png", tester, 780, 580)
+	saveTesterShot(t, exportDir, "15_settings_update_dark.png", tester, 750, 480)
 
 	// 16. 390x720 macOS Narrow Light (verify bottom status island convergence & zero collision)
 	tester.Resize(390, 720)
@@ -2010,12 +2010,12 @@ func TestE2EVisualGalleryScreenshots(t *testing.T) {
 	stack.uiApp.switchTab(TabTodo)
 	saveTesterShot(t, exportDir, "17_narrow_macos_dark.png", tester, 390, 720)
 
-	// 18. 780x580 Windows Light ("Ctrl+" widened 52px keycaps & "在资源管理器中显示" Action Panel)
+	// 18. 750x480 Windows Light ("Ctrl+" widened 52px keycaps & "在资源管理器中显示" Action Panel)
 	func() {
 		restoreWin := SetPlatformOverride("windows")
 		defer restoreWin()
 
-		winTester := ui.NewTester(stack.uiApp.MainView, 780, 580)
+		winTester := ui.NewTester(stack.uiApp.MainView, 750, 480)
 		defer winTester.Close()
 
 		applyVisualTheme(stack.uiApp, winTester, false)
@@ -2025,11 +2025,11 @@ func TestE2EVisualGalleryScreenshots(t *testing.T) {
 		stack.uiApp.openActionPanelForCurrentSelection()
 		winTester.Frame()
 
-		assertNoAppleSymbolLeak(t, "windows", "780x580", "18_windows_ctrl_labels_light", collectAllVisibleStrings(winTester))
+		assertNoAppleSymbolLeak(t, "windows", "750x480", "18_windows_ctrl_labels_light", collectAllVisibleStrings(winTester))
 		if !winTester.HasText("在资源管理器中显示") {
 			t.Fatalf("expected Windows Action Panel to display 在资源管理器中显示, texts=%v", winTester.Texts())
 		}
-		saveTesterShot(t, exportDir, "18_windows_ctrl_labels_light.png", winTester, 780, 580)
+		saveTesterShot(t, exportDir, "18_windows_ctrl_labels_light.png", winTester, 750, 480)
 		stack.uiApp.closeActionPanel()
 	}()
 
