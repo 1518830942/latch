@@ -1606,9 +1606,6 @@ func (a *App) MainView() {
 	ui.Column().Style(
 		s.Width(s.Fill),
 		s.Height(s.Fill),
-		s.Radius(14),
-		s.BorderWidth(1),
-		s.BorderColor(colorWindowRim),
 		s.Overflow(s.Clip),
 		s.Dynamic(func() s.Attr {
 			if vibrant != nil && vibrant.Get() {

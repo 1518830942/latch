@@ -303,13 +303,13 @@ func PillBadge(text string, tone string) ui.Element {
 	})
 }
 
-// KeycapBadge renders a static keyboard shortcut keycap with platform-adaptive minimum width.
+// KeycapBadge renders a static keyboard shortcut keycap sized tightly to its glyph or modifier text.
 func KeycapBadge(text string) ui.Element {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
 		return ui.Box().Style(s.Shrink(0))
 	}
-	w := calcKeycapSlotWidth(trimmed, "")
+	w := max(float32(22), estimateKeycapTextWidth(trimmed))
 	return ui.Row().Style(styleStaticKeycapBox, s.MinWidth(s.Px(w))).Children(func() {
 		ui.Text(trimmed).Style(styleKeycapIdleText)
 	})

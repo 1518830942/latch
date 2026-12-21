@@ -510,9 +510,6 @@ func (d *NativeFloatingDriver) MusicFloatingView(id string) func() {
 			s.Height(s.Fill),
 			s.Padding(11, 12),
 			s.Gap(8),
-			s.Radius(14),
-			s.BorderWidth(1),
-			s.BorderColor(colorWindowRim),
 			s.Dynamic(func() s.Attr {
 				if vibrant != nil && vibrant.Get() {
 					return s.Background(colorVibrantCanvas)
@@ -818,9 +815,6 @@ func (d *NativeFloatingDriver) EditorFloatingView(id string) func() {
 			s.Height(s.Fill),
 			s.Padding(10, 12),
 			s.Gap(6),
-			s.Radius(14),
-			s.BorderWidth(1),
-			s.BorderColor(colorWindowRim),
 			s.Dynamic(func() s.Attr {
 				if vibrant != nil && vibrant.Get() {
 					return s.Background(colorVibrantCanvas)
