@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	DefaultVersion    = "1.1.1"
+	DefaultVersion    = "1.1.2"
 	DefaultGitHubRepo = "1518830942/mybox-app"
 
 	PhaseIdle        = "idle"

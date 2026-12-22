@@ -31,9 +31,11 @@ func withTestEnv(t *testing.T, goos string, shell shellAdapter) *[]CommandSpec {
 	mu.Lock()
 	prevGOOS := currentGOOS
 	prevShell := currentShell
+	prevCustomShell := customShell
 	currentGOOS = goos
 	if shell != nil {
 		currentShell = shell
+		customShell = true
 	}
 	mu.Unlock()
 
@@ -47,6 +49,7 @@ func withTestEnv(t *testing.T, goos string, shell shellAdapter) *[]CommandSpec {
 		mu.Lock()
 		currentGOOS = prevGOOS
 		currentShell = prevShell
+		customShell = prevCustomShell
 		mu.Unlock()
 	})
 	return &recorded
@@ -323,6 +326,21 @@ func TestLaunchApp_CrossPlatformAndDefaultRunnerReap(t *testing.T) {
 	}
 	if fs.launched.ID != "com.apple.calculator" || fs.launched.Name != "计算器" {
 		t.Fatalf("ready LaunchApp = %#v", fs.launched)
+	}
+
+	// LaunchAppBackground respects custom Runner / Shell hooks in headless tests and rejects bad inputs
+	if err := LaunchAppBackground("", "", ""); !errors.Is(err, ErrInvalidPath) {
+		t.Fatalf("LaunchAppBackground empty err = %v, want ErrInvalidPath", err)
+	}
+	if err := LaunchAppBackground("id\n", "Name", "/Applications/Test.app"); !errors.Is(err, ErrInvalidPath) {
+		t.Fatalf("LaunchAppBackground control char err = %v, want ErrInvalidPath", err)
+	}
+	bgSpecs := withTestEnv(t, "darwin", &fakeShell{ready: false})
+	if err := LaunchAppBackground("com.tencent.xinWeChat", "微信", appBundle); err != nil {
+		t.Fatalf("LaunchAppBackground(darwin) error: %v", err)
+	}
+	if len(*bgSpecs) != 1 || (*bgSpecs)[0].Name != "open" {
+		t.Fatalf("LaunchAppBackground(darwin) spec = %#v", *bgSpecs)
 	}
 
 	// Headless real defaultRunner process spawn + async Wait() reaper check using the current test binary itself.

@@ -60,6 +60,11 @@ func (a *App) HandleWindowHidden() {
 	a.hideMu.Unlock()
 
 	a.postUI(func() {
+		if a.launchingAppKey.Peek() != "" {
+			a.clearLaunchingState()
+			a.query.Set("")
+			a.selectedIdx.Set(0)
+		}
 		a.dismissClipboardHint()
 		a.disarmBackspaceGuard()
 	})
@@ -563,6 +568,11 @@ func (a *App) handleNormalListKey(ev ui.KeyEvent) bool {
 			return true
 
 		case ui.KeyEscape:
+			// Step 0: if waiting on a slow app launch, cancel wait and hide immediately
+			if a.launchingAppKey.Peek() != "" {
+				a.cancelLaunchVisualAndHide()
+				return true
+			}
 			// Step 1: disarm pending Backspace chip warning
 			if a.backspaceGuard.ArmedChipID != "" {
 				a.disarmBackspaceGuard()

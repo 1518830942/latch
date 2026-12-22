@@ -92,16 +92,10 @@ func (MyGoProvider) IconPNG(path string, size int) ([]byte, error) {
 	return mygo.Shell.FileIcon(trimmed, size)
 }
 
-// Launch starts app via mygo.Shell.LaunchApp when ready, or falls back to osopen.LaunchApp.
+// Launch starts app off the UI main thread via osopen.LaunchAppBackground so slow OS shell
+// or antivirus activations never freeze the UI animation loop.
 func (MyGoProvider) Launch(app InstalledApp) error {
-	if mygo.App.IsReady() {
-		return mygo.Shell.LaunchApp(mygo.InstalledApp{
-			ID:   app.ID,
-			Name: app.Name,
-			Path: app.Path,
-		})
-	}
-	return osopen.LaunchApp(app.ID, app.Name, app.Path)
+	return osopen.LaunchAppBackground(app.ID, app.Name, app.Path)
 }
 
 // AppItem is a UI-ready application entry returned by Search.
@@ -917,8 +911,9 @@ func (s *Service) resolveApp(idOrPath string) (InstalledApp, bool) {
 	return InstalledApp{}, false
 }
 
-// Launch resolves idOrPath, invokes Provider.Launch, records MRU + Alfred prefix latch, and fires OnLaunch.
-func (s *Service) Launch(idOrPath, queryPrefix string) error {
+// LaunchManaged resolves idOrPath, invokes Provider.Launch, and records MRU + Alfred prefix latch
+// without firing OnLaunch so async UI callers can coordinate post-launch auto-hide with generation guards.
+func (s *Service) LaunchManaged(idOrPath, queryPrefix string) error {
 	if s == nil {
 		return errors.New("应用服务未初始化")
 	}
@@ -933,6 +928,14 @@ func (s *Service) Launch(idOrPath, queryPrefix string) error {
 		if err := s.RecordLaunch(app.Path, queryPrefix); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// Launch resolves idOrPath, invokes Provider.Launch, records MRU + Alfred prefix latch, and fires OnLaunch.
+func (s *Service) Launch(idOrPath, queryPrefix string) error {
+	if err := s.LaunchManaged(idOrPath, queryPrefix); err != nil {
+		return err
 	}
 	if fn := s.getOnLaunch(); fn != nil {
 		fn()

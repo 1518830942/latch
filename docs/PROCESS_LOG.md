@@ -116,3 +116,15 @@
 4. **无头实渲染走查与全仓门禁**：
    - 导出并逐张走查 20 张深浅色多视口（`750×480`、`390×720`、`360×332`、`340×224`）及 Windows `Ctrl+` 键帽实渲染 PNG 截图，确认零裁剪、零溢出、零跨系统符号泄漏；
    - `./scripts/check.sh` 4/4（静态守卫、三端 `go vet` + `mygo vet`、17 包 `-race` 测试、四目标纯 Go 交叉编译）全部一次通过。
+
+---
+
+## 阶段 7：Windows 11 原生圆角贴合修复与慢启动应用旋转加载动画（v1.1.1 – v1.1.2，2026-12-22）
+
+### 完成事项
+1. **修复 Windows 11 四角双圆角重影（v1.1.1）**：
+   - Windows 11 DWM 原生固定采用 `8px` 系统窗口圆角与描边，移除主窗及悬浮窗内部根容器冗余的 `14px` 自绘圆角边框，并优化底栏独立短键帽宽度。
+2. **后台非阻塞应用唤醒与三处联动旋转加载动画（v1.1.2）**：
+   - 排查定位到 `mygo.Shell.LaunchApp` 内部通过 `onMainValue` 将 Windows `ShellExecuteW` 与 macOS `NSWorkspace.openURL:` 调度回 UI 主线程同步执行，导致打开冷启动大型应用或触发企业杀毒扫描时阻塞渲染循环、无法播放动画；
+   - 新增 `osopen.LaunchAppBackground`：Windows 在独立 `LockOSThread` STA COM 线程执行 `ShellExecuteExW(SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI)` 并通过 `WaitForInputIdle(hProcess, 2500)` 等待新进程进入消息循环；macOS 在后台协程通过带超时的 `/usr/bin/open -a` 异步唤醒；UI 主线程全程保持 60fps 零阻塞；
+   - 在目标应用行（`正在打开…`）、顶部搜索框右侧与底部动态岛（`正在打开 <应用名>…`）同步接入原生 12 辐 GPU `ui.Spinner()` 旋转加载指示，支持连按回车防重、按 `Esc` 立即隐藏及代际号防旧任务误关新会话。

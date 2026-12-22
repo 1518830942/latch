@@ -303,6 +303,37 @@ func PillBadge(text string, tone string) ui.Element {
 	})
 }
 
+// SpinnerPillBadge renders a compact semantic status pill with a smooth 12-spoke native GPU spinner.
+func SpinnerPillBadge(text string, tone string) ui.Element {
+	boxStyle := stylePillNeutral
+	txtStyle := stylePillTextNeutral
+	spinCol := s.Palette.TextMuted
+
+	switch strings.ToLower(strings.TrimSpace(tone)) {
+	case "accent", "primary", "blue", "focus":
+		boxStyle = stylePillAccent
+		txtStyle = stylePillTextAccent
+		spinCol = colorFocusBlue
+	case "receipt", "purple":
+		boxStyle = stylePillReceipt
+		txtStyle = stylePillTextReceipt
+		spinCol = colorReceiptPurple
+	case "success", "green", "ok":
+		boxStyle = stylePillSuccess
+		txtStyle = stylePillTextSuccess
+		spinCol = colorSuccess
+	}
+
+	return ui.Row().Style(boxStyle, s.Gap(5), s.PaddingX(8)).Children(func() {
+		ui.Spinner().Label(text).Style(
+			s.Width(s.Px(12)),
+			s.Height(s.Px(12)),
+			s.TextColor(spinCol),
+		)
+		ui.Text(text).Style(txtStyle)
+	})
+}
+
 // KeycapBadge renders a static keyboard shortcut keycap sized tightly to its glyph or modifier text.
 func KeycapBadge(text string) ui.Element {
 	trimmed := strings.TrimSpace(text)

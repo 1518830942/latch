@@ -665,9 +665,11 @@ func TestE2EFullUserLifecycleAndColdRestart(t *testing.T) {
 		t.Fatalf("search 'wx' top hit = %+v, want 微信", wxEntriesBefore)
 	}
 
-	// Press Enter to launch WeChat and record prefix latch "wx" -> WeChat.
+	// Press Enter to launch WeChat asynchronously and record prefix latch "wx" -> WeChat.
 	tester1.Key(0, ui.KeyEnter)
-	tester1.Frame()
+	waitForCondition(t, tester1, 2*time.Second, "async WeChat launch and prefix latch persisted", func() bool {
+		return len(appsProv.LaunchedPaths()) == 1 && stack1.uiApp.launchingAppKey.Peek() == "" && stack1.uiApp.query.Peek() == ""
+	})
 
 	launched := appsProv.LaunchedPaths()
 	if len(launched) != 1 || launched[0] != wechatPath {

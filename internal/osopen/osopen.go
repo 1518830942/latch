@@ -67,7 +67,9 @@ func (mygoShellAdapter) LaunchApp(app mygo.InstalledApp) error {
 var (
 	mu            sync.RWMutex
 	currentRunner Runner       = defaultRunner
+	customRunner  bool         = false
 	currentShell  shellAdapter = mygoShellAdapter{}
+	customShell   bool         = false
 	currentGOOS   string       = runtime.GOOS
 )
 
@@ -76,15 +78,19 @@ var (
 func SetRunner(r Runner) (restore func()) {
 	mu.Lock()
 	prev := currentRunner
+	prevCustom := customRunner
 	if r == nil {
 		currentRunner = defaultRunner
+		customRunner = false
 	} else {
 		currentRunner = r
+		customRunner = true
 	}
 	mu.Unlock()
 	return func() {
 		mu.Lock()
 		currentRunner = prev
+		customRunner = prevCustom
 		mu.Unlock()
 	}
 }
@@ -93,6 +99,12 @@ func getHooks() (Runner, shellAdapter, string) {
 	mu.RLock()
 	defer mu.RUnlock()
 	return currentRunner, currentShell, currentGOOS
+}
+
+func getHooksWithFlags() (Runner, bool, shellAdapter, bool, string) {
+	mu.RLock()
+	defer mu.RUnlock()
+	return currentRunner, customRunner, currentShell, customShell, currentGOOS
 }
 
 func defaultRunner(spec CommandSpec) error {
@@ -244,6 +256,24 @@ func RevealPath(path string) error {
 		spec = CommandSpec{Name: "xdg-open", Args: []string{dir}}
 	}
 	return runner(spec)
+}
+
+// LaunchAppBackground launches an installed desktop application from a background worker
+// without blocking the UI main thread (avoiding Win32 onMainValue ShellExecute freezes
+// and macOS AppKit NSWorkspace main-thread stalls while preserving test Runner hooks).
+func LaunchAppBackground(id, name, path string) error {
+	if hasControlChar(id) || hasControlChar(name) || hasControlChar(path) {
+		return ErrInvalidPath
+	}
+	if strings.TrimSpace(id) == "" && strings.TrimSpace(name) == "" && strings.TrimSpace(path) == "" {
+		return ErrInvalidPath
+	}
+
+	_, isCustomRunner, shell, isCustomShell, goos := getHooksWithFlags()
+	if isCustomRunner || isCustomShell {
+		return LaunchApp(id, name, path)
+	}
+	return launchAppNativeBackground(goos, shell, id, name, path)
 }
 
 // LaunchApp launches an installed desktop application via mygo.Shell.LaunchApp when the

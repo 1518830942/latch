@@ -22,6 +22,7 @@ import (
 	"github.com/1518830942/mybox/internal/service/todo"
 	"github.com/1518830942/mybox/internal/service/updater"
 	"github.com/1518830942/mybox/internal/service/vault"
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
@@ -33,6 +34,7 @@ const (
 	undoRetentionWindow  = 7 * time.Second
 	maxUndoEntries       = 16
 	narrowWindowMaxW     = 520
+	minDesktopLaunchHold = 520 * time.Millisecond
 )
 
 // Services bundles all domain services consumed by the pure-Go Native UI layer.
@@ -202,6 +204,11 @@ type App struct {
 	prefAutoResetSec    *ui.Signal[int]
 	updateState         *ui.Signal[updater.State]
 
+	// App launch loading feedback state
+	launchingAppKey  *ui.Signal[string]
+	launchingAppName *ui.Signal[string]
+	launchSeq        uint64
+
 	// Bottom Dynamic Status Island state
 	errorText        *ui.Signal[string]
 	receiptText      *ui.Signal[string]
@@ -329,6 +336,9 @@ func New(svc Services) *App {
 		prefAllowAnyWebFav:  ui.NewSignal(cfg.AllowAnyWebFav),
 		prefAutoResetSec:    ui.NewSignal(cfg.AutoResetSec),
 		updateState:         ui.NewSignal(initUpState),
+
+		launchingAppKey:  ui.NewSignal(""),
+		launchingAppName: ui.NewSignal(""),
 
 		errorText:        ui.NewSignal(""),
 		receiptText:      ui.NewSignal(""),
@@ -813,11 +823,93 @@ func (a *App) switchTab(nextTab string) {
 		nextTab = TabApps
 	}
 	// Always close drawers from any previous tab so background drawers never trap Esc.
+	a.clearLaunchingState()
 	a.closeAllDrawers()
 	a.disarmBackspaceGuard()
 	a.dismissClipboardHint()
 	a.tab.Set(nextTab)
 	a.selectedIdx.Set(0)
+}
+
+func (a *App) clearLaunchingState() {
+	a.launchSeq++
+	if a.launchingAppKey.Peek() != "" {
+		a.launchingAppKey.Set("")
+	}
+	if a.launchingAppName.Peek() != "" {
+		a.launchingAppName.Set("")
+	}
+}
+
+func (a *App) cancelLaunchVisualAndHide() {
+	wasLaunching := a.launchingAppKey.Peek() != ""
+	a.clearLaunchingState()
+	if wasLaunching {
+		a.query.Set("")
+		a.selectedIdx.Set(0)
+	}
+	a.requestHidePanel()
+}
+
+func (a *App) launchAppAsync(targetKey, appName, rawQuery string) {
+	if a == nil || a.svc.Apps == nil || strings.TrimSpace(targetKey) == "" {
+		return
+	}
+	// Prevent duplicate rapid Enter presses from spawning multiple instances of the same slow app.
+	if a.launchingAppKey.Peek() == targetKey {
+		return
+	}
+
+	displayName := strings.TrimSpace(appName)
+	if displayName == "" {
+		displayName = filepath.Base(targetKey)
+	}
+
+	a.clearError()
+	a.launchSeq++
+	mySeq := a.launchSeq
+	a.launchingAppKey.Set(targetKey)
+	a.launchingAppName.Set(displayName)
+
+	a.runAsync(func() {
+		startedAt := time.Now()
+		err := a.svc.Apps.LaunchManaged(targetKey, rawQuery)
+		if err == nil && mygo.App.IsReady() {
+			if elapsed := time.Since(startedAt); elapsed < minDesktopLaunchHold {
+				timer := time.NewTimer(minDesktopLaunchHold - elapsed)
+				select {
+				case <-timer.C:
+				case <-a.bgDone:
+					timer.Stop()
+					return
+				}
+			}
+		}
+
+		a.postUI(func() {
+			// Always bump dataRev so MRU & prefix latch updates reflect in Home ordering.
+			a.bumpDataRev()
+
+			if a.launchSeq != mySeq {
+				return
+			}
+			a.launchingAppKey.Set("")
+			a.launchingAppName.Set("")
+
+			if err != nil {
+				a.showError(err.Error())
+				return
+			}
+
+			a.query.Set("")
+			a.selectedIdx.Set(0)
+			if !a.pinned.Peek() && a.currentSettingsConfig().HideOnBlur {
+				a.requestHidePanel()
+			} else {
+				a.showReceipt("已打开 " + truncateValidRunes(displayName, 20))
+			}
+		})
+	})
 }
 
 func (a *App) closeAllDrawers() {
@@ -1721,6 +1813,7 @@ func (a *App) renderSuperInputBar() {
 
 		inp.OnChange(func() {
 			q := a.query.Peek()
+			a.clearLaunchingState()
 			a.backspaceGuard.OnTextChange(q)
 			a.disarmBackspaceGuard()
 			a.dismissClipboardHint()
@@ -1744,29 +1837,41 @@ func (a *App) renderSuperInputBar() {
 
 		a.superInputEl = inp
 
-		// Right minimal Pin icon button (keeps search header uncluttered like Raycast/Tinycast)
+		// Right live launch spinner (when opening a slow app) + minimal Pin icon button
 		ui.Dynamic(func() {
+			launchingName := a.launchingAppName.Get()
 			isPinned := a.pinned.Get()
-			pinLabel := "固定"
-			pinBg := s.Transparent
-			pinFg := s.Palette.TextMuted
-			if isPinned {
-				pinLabel = "已固定"
-				pinBg = colorFocusSoftBg
-				pinFg = colorFocusBlue
-			}
 
-			ui.ButtonBase().Label(pinLabel).OnClick(func() {
-				a.togglePinState()
-			}).Style(
-				s.Width(s.Px(28)),
-				s.Height(s.Px(28)),
-				s.Radius(7),
-				s.Background(pinBg),
-				s.Hover(s.Background(colorNeutralSoftBg)),
-				s.Cursor(s.CursorPointer),
-			).Children(func() {
-				VectorIcon(svgPin, 14, pinFg)
+			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Shrink(0)).Children(func() {
+				if launchingName != "" {
+					ui.Spinner().Label("正在打开 "+launchingName).Style(
+						s.Width(s.Px(15)),
+						s.Height(s.Px(15)),
+						s.TextColor(colorFocusBlue),
+					)
+				}
+
+				pinLabel := "固定"
+				pinBg := s.Transparent
+				pinFg := s.Palette.TextMuted
+				if isPinned {
+					pinLabel = "已固定"
+					pinBg = colorFocusSoftBg
+					pinFg = colorFocusBlue
+				}
+
+				ui.ButtonBase().Label(pinLabel).OnClick(func() {
+					a.togglePinState()
+				}).Style(
+					s.Width(s.Px(28)),
+					s.Height(s.Px(28)),
+					s.Radius(7),
+					s.Background(pinBg),
+					s.Hover(s.Background(colorNeutralSoftBg)),
+					s.Cursor(s.CursorPointer),
+				).Children(func() {
+					VectorIcon(svgPin, 14, pinFg)
+				})
 			})
 		})
 	})
@@ -2457,6 +2562,7 @@ func (a *App) renderBottomIslandBar() {
 				_ = a.islandTick.Get()
 				narrow := isCurrentWindowNarrow()
 				errTxt := a.errorText.Get()
+				launchingName := a.launchingAppName.Get()
 				recTxt := a.receiptText.Get()
 				recUntil := a.receiptUntil.Get()
 				upSt := a.updateState.Get()
@@ -2466,6 +2572,7 @@ func (a *App) renderBottomIslandBar() {
 
 				out := ArbitrateIsland(IslandInput{
 					ErrorText:     errTxt,
+					LaunchingApp:  launchingName,
 					ReceiptText:   recTxt,
 					ReceiptUntil:  recUntil,
 					UpdateState:   upSt,
@@ -2511,6 +2618,14 @@ func (a *App) renderBottomIslandBar() {
 				runPID := a.runningPluginID.Get()
 				curTab := a.tab.Get()
 				hasChips := len(a.chips.Get()) > 0
+				isLaunching := a.launchingAppName.Get() != ""
+
+				if isLaunching {
+					renderBottomActionHint("隐藏窗口", "Esc", func() {
+						a.cancelLaunchVisualAndHide()
+					})
+					return
+				}
 
 				if runPID != "" {
 					renderBottomActionHint("返回主面板", "Esc", func() {
@@ -2610,6 +2725,10 @@ func (a *App) renderIslandSlotCapsule(slot IslandSlot) {
 		})
 	}
 	wrapper.Children(func() {
+		if slot.Kind == IslandKindLaunching || slot.Kind == IslandKindIndex {
+			SpinnerPillBadge(slot.Text, slot.Tone)
+			return
+		}
 		PillBadge(slot.Text, slot.Tone)
 	})
 }

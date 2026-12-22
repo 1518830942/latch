@@ -14,11 +14,12 @@ import (
 
 // Bottom status island slot kinds and timing thresholds.
 const (
-	IslandKindError   = "error"
-	IslandKindReceipt = "receipt"
-	IslandKindUpdate  = "update"
-	IslandKindIndex   = "index"
-	IslandKindMusic   = "music"
+	IslandKindError     = "error"
+	IslandKindLaunching = "launching"
+	IslandKindReceipt   = "receipt"
+	IslandKindUpdate    = "update"
+	IslandKindIndex     = "index"
+	IslandKindMusic     = "music"
 
 	IslandToneDanger  = "danger"
 	IslandToneReceipt = "receipt"
@@ -49,6 +50,7 @@ func init() {
 // IslandInput captures a pure value snapshot of all concurrent background states for bottom-bar arbitration.
 type IslandInput struct {
 	ErrorText     string
+	LaunchingApp  string
 	ReceiptText   string
 	ReceiptUntil  time.Time
 	UpdateState   updater.State
@@ -130,7 +132,23 @@ func arbitrateIslandInto(in *IslandInput, dst *[2]IslandSlot) IslandOutput {
 		})
 	}
 
-	// 2. Unexpired completion receipt
+	// 2. Active application launch feedback
+	if appName := strings.TrimSpace(in.LaunchingApp); appName != "" {
+		prefix := "正在打开 "
+		if in.Narrow {
+			prefix = "打开 "
+		}
+		if launchText := cleanIslandText(prefix+appName+"…", maxRunes); launchText != "" {
+			emit(IslandSlot{
+				Kind:      IslandKindLaunching,
+				Text:      launchText,
+				Tone:      IslandToneAccent,
+				Clickable: false,
+			})
+		}
+	}
+
+	// 3. Unexpired completion receipt
 	if !in.ReceiptUntil.IsZero() && in.Now.Before(in.ReceiptUntil) {
 		if recText := cleanIslandText(in.ReceiptText, maxRunes); recText != "" {
 			emit(IslandSlot{

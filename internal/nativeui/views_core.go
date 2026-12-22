@@ -77,15 +77,7 @@ func (a *App) buildHomeEntries(rawQuery string) []homeEntry {
 		}
 
 		launchFn := func() {
-			if a.svc.Apps == nil {
-				return
-			}
-			if err := a.svc.Apps.Launch(targetKey, q); err != nil {
-				a.showError(err.Error())
-				return
-			}
-			a.query.Set("")
-			a.bumpDataRev()
+			a.launchAppAsync(targetKey, appItem.Name, q)
 		}
 
 		revealFn := func() {
@@ -316,6 +308,7 @@ func (a *App) buildHomeEntries(rawQuery string) []homeEntry {
 
 func (a *App) renderAppsHomeView(q string, sel *ui.Selector[int]) {
 	entries := a.buildHomeEntries(q)
+	launchingKey := a.launchingAppKey.Get()
 	narrow := isCurrentWindowNarrow()
 	if strings.TrimSpace(q) == "" {
 		hint := "/ 切模块 · @ 调插件"
@@ -335,8 +328,14 @@ func (a *App) renderAppsHomeView(q string, sel *ui.Selector[int]) {
 	for i := range entries {
 		entry := entries[i]
 		rowIdx := i
+		isRowLaunching := launchingKey != "" && entry.id == "app:"+launchingKey
+		rowStyle := ReactiveFlatRowStyle(sel, rowIdx)
+		if isRowLaunching {
+			rowStyle = s.Of(rowStyle, StyleFlatRowActive)
+		}
+
 		ui.Row().Style(
-			ReactiveFlatRowStyle(sel, rowIdx),
+			rowStyle,
 			s.Cursor(s.CursorPointer),
 		).OnClick(func() {
 			a.selectedIdx.Set(rowIdx)
@@ -365,6 +364,11 @@ func (a *App) renderAppsHomeView(q string, sel *ui.Selector[int]) {
 					)
 				}
 			})
+
+			if isRowLaunching {
+				SpinnerPillBadge("正在打开…", "accent")
+				return
+			}
 
 			if !narrow && entry.pluginID == "" && entry.fallbackIcon == nil && entry.badgeText != "" {
 				PillBadge(entry.badgeText, entry.badgeTone)

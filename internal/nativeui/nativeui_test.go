@@ -33,6 +33,7 @@ type fakeAppsProvider struct {
 	apps     []apps.InstalledApp
 	iconPNG  []byte
 	launched []string
+	launchFn func(app apps.InstalledApp) error
 }
 
 func (p *fakeAppsProvider) ListInstalled() ([]apps.InstalledApp, error) {
@@ -52,7 +53,11 @@ func (p *fakeAppsProvider) IconPNG(_ string, _ int) ([]byte, error) {
 func (p *fakeAppsProvider) Launch(app apps.InstalledApp) error {
 	p.mu.Lock()
 	p.launched = append(p.launched, app.Path)
+	fn := p.launchFn
 	p.mu.Unlock()
+	if fn != nil {
+		return fn(app)
+	}
 	return nil
 }
 
@@ -1156,6 +1161,140 @@ func TestZeroHitFallbacksDrawerAutoCloseAndShortcutConflictRollback(t *testing.T
 	}
 	if h.settings.CurrentConfig().Theme != settings.ThemeDark {
 		t.Fatalf("expected failed shortcut save not to clobber Theme setting, got %s", h.settings.CurrentConfig().Theme)
+	}
+
+	assertReactiveHygiene(t, tester)
+}
+
+func TestSlowAppLaunchSpinnerNonBlockingUIAndCancelSafety(t *testing.T) {
+	h := newTestHarness(t)
+	exportDir := strings.TrimSpace(os.Getenv("MYBOX_EXPORT_SHOTS_DIR"))
+
+	startedCh := make(chan struct{}, 2)
+	releaseCh := make(chan struct{})
+
+	h.appsProv.mu.Lock()
+	h.appsProv.launchFn = func(_ apps.InstalledApp) error {
+		startedCh <- struct{}{}
+		<-releaseCh
+		return nil
+	}
+	h.appsProv.mu.Unlock()
+
+	tester := ui.NewTester(h.app.MainView, 750, 480)
+	defer tester.Close()
+
+	// Ensure app icons are hydrated in memory so the screenshot renders real icons cleanly.
+	h.app.imgLoader.refreshMemoryIcons(h.app)
+	tester.Frame()
+
+	// 1. Search "vscode" and press Enter -> must NOT block UI thread while app is slow to respond!
+	tester.Type("vscode")
+	tester.Frame()
+	tester.Key(0, ui.KeyEnter)
+	tester.Frame()
+
+	select {
+	case <-startedCh:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for async slow app launch to start")
+	}
+	tester.Frame()
+
+	if h.app.launchingAppKey.Peek() == "" || h.app.launchingAppName.Peek() != "Visual Studio Code" {
+		t.Fatalf("expected launching state for Visual Studio Code, got key=%q name=%q",
+			h.app.launchingAppKey.Peek(), h.app.launchingAppName.Peek())
+	}
+	if !tester.HasText("正在打开…") || !tester.HasText("正在打开 Visual Studio Code…") || !tester.HasText("隐藏窗口") {
+		t.Fatalf("expected row spinner badge, bottom island status, and Esc hide hint while launching, texts=%v",
+			tester.Texts())
+	}
+
+	// Verify native GPU Spinner (RoleProgress) is mounted and accessible.
+	progressSpinners := 0
+	for _, info := range tester.AccessAll() {
+		if info.Role == ui.RoleProgress {
+			progressSpinners++
+		}
+	}
+	if progressSpinners < 2 {
+		t.Fatalf("expected >= 2 active RoleProgress native spinners (row + header/island), got %d", progressSpinners)
+	}
+
+	// Duplicate Enter while the same app is still launching must be ignored (no duplicate spawn).
+	tester.Key(0, ui.KeyEnter)
+	tester.Frame()
+	h.appsProv.mu.Lock()
+	launchCountDuringWait := len(h.appsProv.launched)
+	h.appsProv.mu.Unlock()
+	if launchCountDuringWait != 1 {
+		t.Fatalf("expected duplicate Enter to be deduplicated while launching, got %d launches", launchCountDuringWait)
+	}
+
+	// Export Light & Dark screenshots of the live slow-launch loading animation state when requested.
+	applyVisualTheme(h.app, tester, false)
+	saveTesterShot(t, exportDir, "21_app_launching_spinner_light.png", tester, 750, 480)
+	applyVisualTheme(h.app, tester, true)
+	saveTesterShot(t, exportDir, "22_app_launching_spinner_dark.png", tester, 750, 480)
+
+	// 2. Unblock slow app launch -> spinner clears, query resets, prefix latch saved, and auto-hide fires!
+	prevHideCount := h.hideCount
+	close(releaseCh)
+	waitForCondition(t, tester, 2*time.Second, "slow app launch completion", func() bool {
+		return h.app.launchingAppKey.Peek() == "" && h.app.query.Peek() == ""
+	})
+
+	if h.hideCount != prevHideCount+1 {
+		t.Fatalf("expected auto-hide after slow app responded, hideCount=%d want %d", h.hideCount, prevHideCount+1)
+	}
+	latchedHits := h.appsSvc.Search("vscode", 5)
+	if len(latchedHits) == 0 || latchedHits[0].Name != "Visual Studio Code" || !latchedHits[0].Latched {
+		t.Fatalf("expected 'vscode' prefix latched after async launch, got %+v", latchedHits)
+	}
+
+	// 3. Cancellation race guard: if user presses Esc to hide while a second slow launch is still running,
+	// and re-summons MyBox, the old background launch finishing later must NOT re-hide the fresh session!
+	startedCh2 := make(chan struct{}, 1)
+	releaseCh2 := make(chan struct{})
+	h.appsProv.mu.Lock()
+	h.appsProv.launchFn = func(_ apps.InstalledApp) error {
+		startedCh2 <- struct{}{}
+		<-releaseCh2
+		return nil
+	}
+	h.appsProv.mu.Unlock()
+
+	tester.Type("计算器")
+	tester.Frame()
+	tester.Key(0, ui.KeyEnter)
+	tester.Frame()
+	<-startedCh2
+
+	// User presses Esc immediately while slow app is still opening -> hides once and cancels visual wait.
+	hideBeforeEsc := h.hideCount
+	tester.Key(0, ui.KeyEscape)
+	tester.Frame()
+	if h.app.launchingAppKey.Peek() != "" || h.app.query.Peek() != "" || h.hideCount != hideBeforeEsc+1 {
+		t.Fatalf("expected Esc during launch to clear state and hide immediately, key=%q query=%q hide=%d",
+			h.app.launchingAppKey.Peek(), h.app.query.Peek(), h.hideCount)
+	}
+
+	// User re-summons MyBox and starts typing something new; slow launch 2 finishes in the background.
+	h.app.HandleWindowShown()
+	tester.Type("新待办草稿")
+	tester.Frame()
+	hideAfterResummon := h.hideCount
+
+	close(releaseCh2)
+	time.Sleep(30 * time.Millisecond)
+	tester.Frame()
+
+	if h.hideCount != hideAfterResummon {
+		t.Fatalf("stale background launch unexpectedly closed re-summoned MyBox! hideCount=%d want %d",
+			h.hideCount, hideAfterResummon)
+	}
+	if h.app.query.Peek() != "新待办草稿" {
+		t.Fatalf("stale background launch clobbered user's new input query: %q", h.app.query.Peek())
 	}
 
 	assertReactiveHygiene(t, tester)
