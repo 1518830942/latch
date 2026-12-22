@@ -47,7 +47,7 @@ jobs:
             os: ubuntu-latest
             race: true
           - name: macOS
-            os: macos-latest
+            os: macos-15-intel
             race: true
           - name: Windows
             os: windows-latest
