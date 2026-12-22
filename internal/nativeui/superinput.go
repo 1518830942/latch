@@ -12,10 +12,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/1518830942/mybox/internal/netutil"
-	"github.com/1518830942/mybox/internal/pinyin"
-	"github.com/1518830942/mybox/internal/service/plugins"
-	"github.com/1518830942/mybox/internal/service/vault"
+	"github.com/1518830942/latch/internal/netutil"
+	"github.com/1518830942/latch/internal/pinyin"
+	"github.com/1518830942/latch/internal/service/plugins"
+	"github.com/1518830942/latch/internal/service/vault"
 )
 
 // Canonical module tab identifiers.

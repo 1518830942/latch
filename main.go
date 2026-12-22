@@ -16,18 +16,18 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/1518830942/mybox/internal/desktop"
-	"github.com/1518830942/mybox/internal/media"
-	"github.com/1518830942/mybox/internal/nativeui"
-	"github.com/1518830942/mybox/internal/service/apps"
-	"github.com/1518830942/mybox/internal/service/favorites"
-	"github.com/1518830942/mybox/internal/service/filesearch"
-	"github.com/1518830942/mybox/internal/service/plugins"
-	"github.com/1518830942/mybox/internal/service/settings"
-	"github.com/1518830942/mybox/internal/service/todo"
-	"github.com/1518830942/mybox/internal/service/updater"
-	"github.com/1518830942/mybox/internal/service/vault"
-	"github.com/1518830942/mybox/internal/store"
+	"github.com/1518830942/latch/internal/desktop"
+	"github.com/1518830942/latch/internal/media"
+	"github.com/1518830942/latch/internal/nativeui"
+	"github.com/1518830942/latch/internal/service/apps"
+	"github.com/1518830942/latch/internal/service/favorites"
+	"github.com/1518830942/latch/internal/service/filesearch"
+	"github.com/1518830942/latch/internal/service/plugins"
+	"github.com/1518830942/latch/internal/service/settings"
+	"github.com/1518830942/latch/internal/service/todo"
+	"github.com/1518830942/latch/internal/service/updater"
+	"github.com/1518830942/latch/internal/service/vault"
+	"github.com/1518830942/latch/internal/store"
 )
 
 //go:embed all:builtin-plugins
@@ -35,7 +35,7 @@ var builtinPluginsFS embed.FS
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		log.Printf("mybox exit: %v", err)
+		log.Printf("latch exit: %v", err)
 		os.Exit(1)
 	}
 }
@@ -43,10 +43,10 @@ func main() {
 func run(rawArgs []string) error {
 	cleanArgs := desktop.FilterLaunchArgs(rawArgs)
 
-	flagSet := flag.NewFlagSet("mybox", flag.ContinueOnError)
+	flagSet := flag.NewFlagSet("latch", flag.ContinueOnError)
 	flagSet.SetOutput(io.Discard)
 
-	dataDirFlag := flagSet.String("data-dir", "", "MyBox 本地数据存储目录")
+	dataDirFlag := flagSet.String("data-dir", "", "Latch 本地数据存储目录")
 	indexRootsFlag := flagSet.String("index-roots", "", "初始文件索引根目录列表")
 	checkInitFlag := flagSet.Bool("check-init", false, "执行无头全栈初始化校验后立即退出")
 
@@ -55,11 +55,19 @@ func run(rawArgs []string) error {
 	}
 
 	resolvedDataDir := strings.TrimSpace(*dataDirFlag)
+	migratedFromLegacy := ""
 	if resolvedDataDir == "" {
+		var legacyDir string
 		var err error
-		resolvedDataDir, err = resolveDefaultDataDir()
+		resolvedDataDir, legacyDir, err = resolveDefaultDataDirs()
 		if err != nil {
 			return fmt.Errorf("确定应用数据目录失败: %w", err)
+		}
+		if migrated, migErr := migrateLegacyDataDirIfNeeded(legacyDir, resolvedDataDir); migErr != nil {
+			log.Printf("latch: legacy data migration skipped (%v)", migErr)
+		} else if migrated {
+			migratedFromLegacy = legacyDir
+			log.Printf("latch: migrated legacy MyBox data from %s to %s", legacyDir, resolvedDataDir)
 		}
 	}
 
@@ -71,6 +79,11 @@ func run(rawArgs []string) error {
 	defer func() {
 		_ = st.Close()
 	}()
+	if migratedFromLegacy != "" {
+		if err := st.MigrateManagedPaths(migratedFromLegacy); err != nil {
+			log.Printf("latch: rewrite migrated internal paths failed: %v", err)
+		}
+	}
 
 	// 2. Protected Loopback Media Gateway
 	mediaSrv, err := media.Start()
@@ -243,15 +256,119 @@ func run(rawArgs []string) error {
 	return shell.Run()
 }
 
-func resolveDefaultDataDir() (string, error) {
-	if cfgDir, err := os.UserConfigDir(); err == nil && strings.TrimSpace(cfgDir) != "" {
-		return filepath.Join(cfgDir, "MyBox"), nil
+func resolveDefaultDataDirs() (targetDir, legacyDir string, err error) {
+	if cfgDir, cfgErr := os.UserConfigDir(); cfgErr == nil && strings.TrimSpace(cfgDir) != "" {
+		return filepath.Join(cfgDir, "Latch"), filepath.Join(cfgDir, "MyBox"), nil
 	}
-	home, err := os.UserHomeDir()
-	if err != nil || strings.TrimSpace(home) == "" {
-		return "", errors.New("无法解析当前用户主目录")
+	home, homeErr := os.UserHomeDir()
+	if homeErr != nil || strings.TrimSpace(home) == "" {
+		return "", "", errors.New("无法解析当前用户主目录")
 	}
-	return filepath.Join(home, ".mybox"), nil
+	return filepath.Join(home, ".latch"), filepath.Join(home, ".mybox"), nil
+}
+
+// migrateLegacyDataDirIfNeeded non-destructively copies a legacy MyBox user data directory
+// into the new Latch data directory on first launch so existing settings, notes, todos,
+// favorites, vault projects, and user plugins carry over seamlessly.
+func migrateLegacyDataDirIfNeeded(legacyDir, targetDir string) (bool, error) {
+	if strings.TrimSpace(legacyDir) == "" || strings.TrimSpace(targetDir) == "" {
+		return false, nil
+	}
+	if filepath.Clean(legacyDir) == filepath.Clean(targetDir) {
+		return false, nil
+	}
+
+	// Skip if target already has an initialized database.
+	if _, err := os.Stat(filepath.Join(targetDir, store.DBFileName)); err == nil {
+		return false, nil
+	}
+	if _, err := os.Stat(filepath.Join(targetDir, store.LegacyDBFileName)); err == nil {
+		return false, nil
+	}
+
+	// Only migrate when a real legacy mybox.db exists.
+	legacyDB := filepath.Join(legacyDir, store.LegacyDBFileName)
+	if info, err := os.Stat(legacyDB); err != nil || info.IsDir() {
+		return false, nil
+	}
+
+	if err := os.MkdirAll(targetDir, 0o755); err != nil {
+		return false, err
+	}
+
+	err := filepath.WalkDir(legacyDir, func(srcPath string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if srcPath == legacyDir {
+			return nil
+		}
+		rel, err := filepath.Rel(legacyDir, srcPath)
+		if err != nil {
+			return err
+		}
+		// Embedded builtin plugins are always freshly extracted by syncEmbeddedBuiltinPlugins.
+		if rel == "builtin-plugins" || strings.HasPrefix(rel, "builtin-plugins"+string(os.PathSeparator)) {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		// Ignore symlinks for safety.
+		if d.Type()&os.ModeSymlink != 0 {
+			return nil
+		}
+
+		dstRel := rel
+		switch rel {
+		case store.LegacyDBFileName:
+			dstRel = store.DBFileName
+		case store.LegacyDBFileName + "-wal":
+			dstRel = store.DBFileName + "-wal"
+		case store.LegacyDBFileName + "-shm":
+			dstRel = store.DBFileName + "-shm"
+		}
+		dstPath := filepath.Join(targetDir, dstRel)
+
+		if d.IsDir() {
+			return os.MkdirAll(dstPath, 0o755)
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		return copyFileAtomic(srcPath, dstPath)
+	})
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func copyFileAtomic(srcPath, dstPath string) error {
+	if err := os.MkdirAll(filepath.Dir(dstPath), 0o755); err != nil {
+		return err
+	}
+	in, err := os.Open(srcPath)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+
+	tmpPath := dstPath + ".migtmp"
+	out, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		_ = out.Close()
+		_ = os.Remove(tmpPath)
+		return err
+	}
+	if err := out.Close(); err != nil {
+		_ = os.Remove(tmpPath)
+		return err
+	}
+	return os.Rename(tmpPath, dstPath)
 }
 
 func parseIndexRootsArg(raw string) []string {

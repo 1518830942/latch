@@ -128,3 +128,17 @@
    - 排查定位到 `mygo.Shell.LaunchApp` 内部通过 `onMainValue` 将 Windows `ShellExecuteW` 与 macOS `NSWorkspace.openURL:` 调度回 UI 主线程同步执行，导致打开冷启动大型应用或触发企业杀毒扫描时阻塞渲染循环、无法播放动画；
    - 新增 `osopen.LaunchAppBackground`：Windows 在独立 `LockOSThread` STA COM 线程执行 `ShellExecuteExW(SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI)` 并通过 `WaitForInputIdle(hProcess, 2500)` 等待新进程进入消息循环；macOS 在后台协程通过带超时的 `/usr/bin/open -a` 异步唤醒；UI 主线程全程保持 60fps 零阻塞；
    - 在目标应用行（`正在打开…`）、顶部搜索框右侧与底部动态岛（`正在打开 <应用名>…`）同步接入原生 12 辐 GPU `ui.Spinner()` 旋转加载指示，支持连按回车防重、按 `Esc` 立即隐藏及代际号防旧任务误关新会话。
+
+---
+
+## 阶段 8：正式更名 Latch、重塑「钛银精密滑扣」图标与旧数据无缝迁移（v1.2.0，2026-12-22）
+
+### 完成事项
+1. **品牌升级为 Latch（`1518830942/latch`）**：
+   - 将 Go 模块路径、应用名、Bundle ID（`io.github.1518830942.latch`）、窗口标题、系统菜单、托盘菜单与提示、界面底栏标识、更新仓库配置及三端发布产物名全面统一升级为 **Latch**。
+2. **全新「钛银精密滑扣」硬件级图标与统一标识**：
+   - 使用高精度矢量管线渲染并按 Apple G2 连续曲率透明圆角裁切输出标准 `1024×1024` RGBA [icon.png](../resources/icon.png)（四角严格 `alpha=0`，经过深浅色 1024/64/32/24/16px 多尺寸与 Windows 任务栏实测）；
+   - 重绘系统托盘纯黑模板图标（`RenderTrayIconPNG`）与底栏 `svgLatchBrand` 矢量徽标，统一为水平精密滑扣 + 右侧发光竖条的 Latch 家族符号。
+3. **零丢失旧版 MyBox 数据自动迁移**：
+   - `store.Open` 新增同目录 `mybox.db → latch.db` 就地平滑升级；
+   - `main.go` 首次启动检测旧版默认 `MyBox` 数据目录存在且新 `Latch` 目录尚未建库时，自动执行非破坏性复制迁移（保留原 `MyBox` 目录作备份）并通过 `Store.MigrateManagedPaths` 事务同步改写托管截图与插件安装路径；新增专项单测验证迁移幂等性与完整性。

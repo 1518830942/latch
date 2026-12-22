@@ -1,4 +1,4 @@
-# MyBox 架构与交互设计规范（Clean-Slate Spec）
+# Latch（原 MyBox）架构与交互设计规范（Clean-Slate Spec）
 
 ## 1. 产品定位与技术基线
 
@@ -28,7 +28,7 @@
 ## 3. 七大核心模块与洁净分层结构
 
 ```text
-mybox-app/
+latch/
 ├── main.go                         # 过滤 -psn_ 参数、run() 保证 defer 刷盘清理、WhenReady 后异步预热
 ├── mygo.json                       # 跨平台打包与签名更新配置（linux.webview = false）
 ├── builtin-plugins/

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/1518830942/mybox/internal/pinyin"
-	"github.com/1518830942/mybox/internal/service/plugins"
+	"github.com/1518830942/latch/internal/pinyin"
+	"github.com/1518830942/latch/internal/service/plugins"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )

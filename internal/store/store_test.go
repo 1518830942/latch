@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/1518830942/mybox/internal/snapcache"
+	"github.com/1518830942/latch/internal/snapcache"
 )
 
 func TestSQLiteFileURIEscapingAndWindowsPaths(t *testing.T) {
@@ -25,27 +25,27 @@ func TestSQLiteFileURIEscapingAndWindowsPaths(t *testing.T) {
 	}{
 		{
 			name:  "posix_special_chars",
-			path:  "/tmp/dir #1?foo=bar%20%ab/mybox.db",
+			path:  "/tmp/dir #1?foo=bar%20%ab/latch.db",
 			query: "_busy_timeout=5000",
-			want:  "file:///tmp/dir%20%231%3Ffoo%3Dbar%2520%25ab/mybox.db?_busy_timeout=5000",
+			want:  "file:///tmp/dir%20%231%3Ffoo%3Dbar%2520%25ab/latch.db?_busy_timeout=5000",
 		},
 		{
 			name:  "windows_drive_backslash_and_special",
-			path:  `C:\Users\Alice#1?2%ab\AppData\Local\MyBox\mybox.db`,
+			path:  `C:\Users\Alice#1?2%ab\AppData\Local\Latch\latch.db`,
 			query: "_query_only=on",
-			want:  "file:///C:/Users/Alice%231%3F2%25ab/AppData/Local/MyBox/mybox.db?_query_only=on",
+			want:  "file:///C:/Users/Alice%231%3F2%25ab/AppData/Local/Latch/latch.db?_query_only=on",
 		},
 		{
 			name:  "windows_extended_drive",
-			path:  `\\?\D:\MyBox#Data%1\mybox.db`,
+			path:  `\\?\D:\Latch#Data%1\latch.db`,
 			query: "",
-			want:  "file:///D:/MyBox%23Data%251/mybox.db",
+			want:  "file:///D:/Latch%23Data%251/latch.db",
 		},
 		{
 			name:  "windows_unc_path",
-			path:  `\\nas01\share#dept\mybox.db`,
+			path:  `\\nas01\share#dept\latch.db`,
 			query: "_txlock=immediate",
-			want:  "file:////nas01/share%23dept/mybox.db?_txlock=immediate",
+			want:  "file:////nas01/share%23dept/latch.db?_txlock=immediate",
 		},
 	}
 
@@ -61,7 +61,7 @@ func TestSQLiteFileURIEscapingAndWindowsPaths(t *testing.T) {
 
 func TestOpenSpecialCharDirectoryAndPersistence(t *testing.T) {
 	parent := t.TempDir()
-	folderName := "mybox #1 %25 %ab 空间 数据"
+	folderName := "latch #1 %25 %ab 空间 数据"
 	if runtime.GOOS != "windows" {
 		folderName += " ?query&param=1"
 	}
@@ -79,9 +79,9 @@ func TestOpenSpecialCharDirectoryAndPersistence(t *testing.T) {
 			t.Fatalf("expected directory %q to exist, err=%v", dir, statErr)
 		}
 	}
-	dbFile := filepath.Join(specialDir, "mybox.db")
+	dbFile := filepath.Join(specialDir, DBFileName)
 	if _, err := os.Stat(dbFile); err != nil {
-		t.Fatalf("expected mybox.db inside specialDir (%q): %v", dbFile, err)
+		t.Fatalf("expected latch.db inside specialDir (%q): %v", dbFile, err)
 	}
 
 	// Ensure no truncated stray files were created outside specialDir in parent.
@@ -610,5 +610,43 @@ func TestCloseIdempotentAndZeroGoroutineLeak(t *testing.T) {
 	}
 	if cur := runtime.NumGoroutine(); cur > baseline+1 {
 		t.Fatalf("goroutine leak detected after Close(): baseline=%d current=%d", baseline, cur)
+	}
+}
+
+func TestOpenMigratesLegacyMyBoxDBInPlace(t *testing.T) {
+	dir := t.TempDir()
+
+	// Create a store, write data, close it, then rename latch.db -> mybox.db to simulate an existing dataDir.
+	s1, err := Open(dir)
+	if err != nil {
+		t.Fatalf("initial Open: %v", err)
+	}
+	if err := s1.SetSetting("shortcut", "Alt+Q"); err != nil {
+		t.Fatalf("SetSetting: %v", err)
+	}
+	if err := s1.Close(); err != nil {
+		t.Fatalf("Close s1: %v", err)
+	}
+
+	if err := os.Rename(filepath.Join(dir, DBFileName), filepath.Join(dir, LegacyDBFileName)); err != nil {
+		t.Fatalf("rename to legacy mybox.db: %v", err)
+	}
+
+	s2, err := Open(dir)
+	if err != nil {
+		t.Fatalf("Open with legacy mybox.db: %v", err)
+	}
+	defer s2.Close()
+
+	if _, err := os.Stat(filepath.Join(dir, DBFileName)); err != nil {
+		t.Fatalf("expected latch.db after in-place migration: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, LegacyDBFileName)); !os.IsNotExist(err) {
+		t.Fatalf("expected mybox.db renamed away after in-place migration, err=%v", err)
+	}
+
+	got, ok, err := s2.GetSetting("shortcut")
+	if err != nil || !ok || got != "Alt+Q" {
+		t.Fatalf("expected migrated shortcut 'Alt+Q', got (%q, %v, %v)", got, ok, err)
 	}
 }

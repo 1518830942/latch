@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/1518830942/mybox/internal/netutil"
-	"github.com/1518830942/mybox/internal/osopen"
-	"github.com/1518830942/mybox/internal/store"
+	"github.com/1518830942/latch/internal/netutil"
+	"github.com/1518830942/latch/internal/osopen"
+	"github.com/1518830942/latch/internal/store"
 )
 
 type mockTodoCall struct {

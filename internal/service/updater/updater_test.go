@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/1518830942/mybox/internal/netutil"
+	"github.com/1518830942/latch/internal/netutil"
 )
 
 func TestCompareSemVer(t *testing.T) {
@@ -294,9 +294,9 @@ func TestPortableModeFallbackOpensBrowserReleasePage(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = fmt.Fprintf(w, `{
 			"tag_name": %q,
-			"name": "MyBox %s",
+			"name": "Latch %s",
 			"body": "便携版发布说明",
-			"html_url": "https://github.com/1518830942/mybox/releases/tag/v1.3.0",
+			"html_url": "https://github.com/1518830942/latch/releases/tag/v1.3.0",
 			"draft": false
 		}`, tag, tag)
 	}))
@@ -307,7 +307,7 @@ func TestPortableModeFallbackOpensBrowserReleasePage(t *testing.T) {
 	var openedURL string
 	svc := New(Options{
 		CurrentVersion: "1.0.0",
-		APIURL:         srvURL + "/repos/1518830942/mybox/releases/latest",
+		APIURL:         srvURL + "/repos/1518830942/latch/releases/latest",
 		HTTPClient:     netutil.NewLoopbackTestClient(5 * time.Second),
 		Backend:        mb,
 		OpenURLFunc: func(rawURL string) error {
@@ -333,7 +333,7 @@ func TestPortableModeFallbackOpensBrowserReleasePage(t *testing.T) {
 	if _, err := svc.InstallOrOpenRelease(context.Background()); err != nil {
 		t.Fatalf("InstallOrOpenRelease failed: %v", err)
 	}
-	if openedURL != "https://github.com/1518830942/mybox/releases/tag/v1.3.0" {
+	if openedURL != "https://github.com/1518830942/latch/releases/tag/v1.3.0" {
 		t.Fatalf("unexpected opened release URL: %q", openedURL)
 	}
 
@@ -350,7 +350,7 @@ func TestPortableModeFallbackOpensBrowserReleasePage(t *testing.T) {
 	// Malformed API URL with empty hostname must fail cleanly into PhaseError.
 	badSvc := New(Options{
 		CurrentVersion: "1.0.0",
-		APIURL:         "https:///repos/1518830942/mybox/releases/latest",
+		APIURL:         "https:///repos/1518830942/latch/releases/latest",
 		HTTPClient:     netutil.NewLoopbackTestClient(2 * time.Second),
 		Backend:        mb,
 	})

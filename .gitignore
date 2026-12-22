@@ -14,5 +14,6 @@ coverage.out
 
 # Local runtime & OS files
 .DS_Store
+.latch-data/
 .mybox-data/
 .mygo/

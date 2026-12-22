@@ -8,8 +8,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/1518830942/mybox/internal/service/plugins"
-	"github.com/1518830942/mybox/internal/service/updater"
+	"github.com/1518830942/latch/internal/service/plugins"
+	"github.com/1518830942/latch/internal/service/updater"
 )
 
 // Bottom status island slot kinds and timing thresholds.

@@ -25,7 +25,7 @@ run_guardrails() {
   fi
 
   if grep -rnE "mygo\.SetFrontend|ui\.WebView|PageOptions|Untrusted:\s*true|ui/video" internal/ main.go --exclude="*_test.go" >/dev/null 2>&1; then
-    echo "ERROR: WebView or legacy video-for-audio usage detected; MyBox must remain 100% pure MyGo Native UI + pure-Go mygo/audio:" >&2
+    echo "ERROR: WebView or legacy video-for-audio usage detected; Latch must remain 100% pure MyGo Native UI + pure-Go mygo/audio:" >&2
     grep -rnE "mygo\.SetFrontend|ui\.WebView|PageOptions|Untrusted:\s*true|ui/video" internal/ main.go --exclude="*_test.go" >&2
     exit 1
   fi
@@ -41,7 +41,7 @@ run_guardrails() {
   fi
 
   if grep -rn 'import "C"' internal/ main.go >/dev/null 2>&1; then
-    echo "ERROR: CGO import detected; MyBox must remain pure Go (CGO_ENABLED=0)" >&2
+    echo "ERROR: CGO import detected; Latch must remain pure Go (CGO_ENABLED=0)" >&2
     exit 1
   fi
 
@@ -92,11 +92,11 @@ run_tests() {
 run_builds() {
   echo "==> [4/4] Cross-platform pure-Go builds (darwin/arm64 + darwin/amd64 + windows/amd64 + linux/amd64)"
   mkdir -p build
-  CGO_ENABLED=0 go build -trimpath -o build/mybox .
-  GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o build/mybox-darwin-arm64 .
-  GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o build/mybox-darwin-amd64 .
-  GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -H=windowsgui" -o build/mybox-windows-amd64.exe .
-  GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o build/mybox-linux-amd64 .
+  CGO_ENABLED=0 go build -trimpath -o build/latch .
+  GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o build/latch-darwin-arm64 .
+  GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o build/latch-darwin-amd64 .
+  GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -H=windowsgui" -o build/latch-windows-amd64.exe .
+  GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o build/latch-linux-amd64 .
 }
 
 case "$MODE" in

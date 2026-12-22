@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/1518830942/mybox/internal/pinyin"
+	"github.com/1518830942/latch/internal/pinyin"
 )
 
 // Confirmation timing bounds for dangerous actions (e.g. plugin uninstall, project removal).

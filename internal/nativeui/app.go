@@ -13,15 +13,15 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/1518830942/mybox/internal/media"
-	"github.com/1518830942/mybox/internal/service/apps"
-	"github.com/1518830942/mybox/internal/service/favorites"
-	"github.com/1518830942/mybox/internal/service/filesearch"
-	"github.com/1518830942/mybox/internal/service/plugins"
-	"github.com/1518830942/mybox/internal/service/settings"
-	"github.com/1518830942/mybox/internal/service/todo"
-	"github.com/1518830942/mybox/internal/service/updater"
-	"github.com/1518830942/mybox/internal/service/vault"
+	"github.com/1518830942/latch/internal/media"
+	"github.com/1518830942/latch/internal/service/apps"
+	"github.com/1518830942/latch/internal/service/favorites"
+	"github.com/1518830942/latch/internal/service/filesearch"
+	"github.com/1518830942/latch/internal/service/plugins"
+	"github.com/1518830942/latch/internal/service/settings"
+	"github.com/1518830942/latch/internal/service/todo"
+	"github.com/1518830942/latch/internal/service/updater"
+	"github.com/1518830942/latch/internal/service/vault"
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
@@ -1618,11 +1618,11 @@ func superInputPlaceholder(tab string, hasChips bool, runningPlugin string, narr
 	}
 }
 
-// MainView mounts the complete MyBox pure-Go Native UI tree.
+// MainView mounts the complete Latch pure-Go Native UI tree.
 func (a *App) MainView() {
 	ctx := ui.Current()
 	if ctx != nil {
-		ctx.SetThemes(MyBoxLightTheme(), MyBoxDarkTheme())
+		ctx.SetThemes(LatchLightTheme(), LatchDarkTheme())
 		a.uiMu.Lock()
 		a.uiCtx = ctx
 		var drained []func()
@@ -1659,9 +1659,9 @@ func (a *App) MainView() {
 		}
 		switch mode {
 		case settings.ThemeLight:
-			c.SetTheme(MyBoxLightTheme())
+			c.SetTheme(LatchLightTheme())
 		case settings.ThemeDark:
-			c.SetTheme(MyBoxDarkTheme())
+			c.SetTheme(LatchDarkTheme())
 		default:
 			c.SetTheme(nil)
 		}
@@ -2589,8 +2589,8 @@ func (a *App) renderBottomIslandBar() {
 					a.renderIslandSlotCapsule(*out.Primary)
 				} else {
 					ui.Row().Style(s.Gap(5), s.Align(s.Center), s.Shrink(0)).Children(func() {
-						VectorIcon(svgSparkles, 12, colorFocusBlue)
-						ui.Text("MyBox").Style(
+						VectorIcon(svgLatchBrand, 14, colorFocusBlue)
+						ui.Text("Latch").Style(
 							s.FontSize(11.5),
 							s.FontWeight(s.Medium),
 							s.TextColor(s.Palette.TextMuted),

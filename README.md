@@ -1,6 +1,6 @@
-# MyBox — 纯 Go 原生跨平台桌面效率盒子（零 WebView）
+# Latch — 纯 Go 原生跨平台桌面效率启动器与个人效率台（零 WebView）
 
-MyBox 是一款基于 [`github.com/egoist/mygo`](https://github.com/egoist/mygo) **纯原生 GPU 界面引擎（`mygo/ui`，零 WebView、零 Node.js、零 CGO）** 从零干净打造的跨平台个人效率启动器与工具箱，支持 **macOS / Windows / Linux**，常驻系统托盘，默认按 **`Alt + Space`**（Mac 上为 **`⌥ Option + Space`**）随时呼出与隐藏。
+Latch（原 MyBox）是一款基于 [`github.com/egoist/mygo`](https://github.com/egoist/mygo) **纯原生 GPU 界面引擎（`mygo/ui`，零 WebView、零 Node.js、零 CGO）** 打造的跨平台个人效率启动器与桌面工具台，支持 **macOS / Windows / Linux**，常驻系统托盘，默认按 **`Alt + Space`**（Mac 上为 **`⌥ Option + Space`**）一扣即启、用完即隐。
 
 ## 核心能力一览
 
@@ -26,11 +26,13 @@ MyBox 是一款基于 [`github.com/egoist/mygo`](https://github.com/egoist/mygo)
 
 ## 下载与安装
 
-前往 [GitHub Releases](https://github.com/1518830942/mybox-app/releases/latest) 下载对应系统的原生安装包：
+前往 [GitHub Releases](https://github.com/1518830942/latch/releases/latest) 下载对应系统的原生安装包：
 
-- **macOS**：Apple Silicon（M 系列芯片）下载 `mybox-<ver>-arm64.dmg`，Intel 芯片下载 `mybox-<ver>-amd64.dmg`，拖入「应用程序」打开（首次打开若遇未公证提示，前往「系统设置 → 隐私与安全性」点「仍要打开」，或终端运行 `xattr -cr /Applications/MyBox.app`）。之后新版本均可在软件「设置 → 版本与软件更新」中一键原地升级。
-- **Windows**：下载 `mybox-setup-<ver>-amd64.exe`（或 ARM64 设备 `mybox-setup-<ver>-arm64.exe`）安装向导，或下载免安装便携包 `mybox-<ver>-windows-<arch>-portable.zip`（内置版本元数据、应用图标与原地增量更新能力）。
+- **macOS**：Apple Silicon（M 系列芯片）下载 `latch-<ver>-arm64.dmg`，Intel 芯片下载 `latch-<ver>-amd64.dmg`，拖入「应用程序」打开（首次打开若遇未公证提示，前往「系统设置 → 隐私与安全性」点「仍要打开」，或终端运行 `xattr -cr /Applications/Latch.app`）。之后新版本均可在软件「设置 → 版本与软件更新」中一键原地升级。
+- **Windows**：下载 `latch-setup-<ver>-amd64.exe`（或 ARM64 设备 `latch-setup-<ver>-arm64.exe`）安装向导，或下载免安装便携包 `latch-<ver>-windows-<arch>-portable.zip`（内置版本元数据、应用图标与原地增量更新能力）。
 - **Linux**：提供 `amd64` 与 `arm64` 架构的 `.deb`、`.rpm` 与 `.tar.gz`（仅依赖基础 GTK，零 WebKitGTK 依赖）。
+
+> **旧版 MyBox 无缝迁移**：首次启动 Latch 时若检测到本机原有的 `MyBox` 数据目录，会自动将配置、应用常用记录、待办与截图、收藏箱、归档项目及插件数据无损迁移到 `Latch` 目录，同时保留原 `MyBox` 目录不动作为备份。
 
 ## 本地开发与全量门禁验证
 
@@ -41,8 +43,8 @@ MyBox 是一款基于 [`github.com/egoist/mygo`](https://github.com/egoist/mygo)
 ./scripts/check.sh
 
 # 直接编译并运行本机原生客户端
-CGO_ENABLED=0 go build -o build/mybox .
-./build/mybox
+CGO_ENABLED=0 go build -o build/latch .
+./build/latch
 ```
 
 ## 工程文档

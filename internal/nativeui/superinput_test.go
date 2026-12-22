@@ -8,10 +8,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/1518830942/mybox/internal/netutil"
-	"github.com/1518830942/mybox/internal/service/plugins"
-	"github.com/1518830942/mybox/internal/service/updater"
-	"github.com/1518830942/mybox/internal/service/vault"
+	"github.com/1518830942/latch/internal/netutil"
+	"github.com/1518830942/latch/internal/service/plugins"
+	"github.com/1518830942/latch/internal/service/updater"
+	"github.com/1518830942/latch/internal/service/vault"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -153,8 +153,8 @@ func TestPlatformLabelsCrossOS(t *testing.T) {
 }
 
 func TestThemesAndZeroRelayoutPrimitives(t *testing.T) {
-	light := MyBoxLightTheme()
-	dark := MyBoxDarkTheme()
+	light := LatchLightTheme()
+	dark := LatchDarkTheme()
 
 	if light.Dark || light.Radius != 8 || light.FontSize != 13 {
 		t.Fatalf("unexpected light theme metrics: Dark=%v Radius=%v FontSize=%v", light.Dark, light.Radius, light.FontSize)

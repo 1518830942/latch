@@ -16,6 +16,9 @@ import (
 )
 
 const (
+	DBFileName       = "latch.db"
+	LegacyDBFileName = "mybox.db"
+
 	currentSchemaVersion = 1
 	initialSteadyGen     = uint64(2)
 
@@ -179,7 +182,10 @@ func Open(dataDir string) (*Store, error) {
 		}
 	}
 
-	dbPath := filepath.Join(absDir, "mybox.db")
+	dbPath := filepath.Join(absDir, DBFileName)
+	if err := migrateLegacyDBFileInDir(absDir, dbPath); err != nil {
+		return nil, fmt.Errorf("store: migrate legacy database: %w", err)
+	}
 	writeURI := sqliteFileURI(dbPath, writeURIQuery)
 	readURI := sqliteFileURI(dbPath, readURIQuery)
 
@@ -224,6 +230,144 @@ func Open(dataDir string) (*Store, error) {
 	}
 	s.gen.Store(initialSteadyGen)
 	return s, nil
+}
+
+// migrateLegacyDBFileInDir upgrades an existing legacy mybox.db (+ WAL/SHM sidecars)
+// inside dataDir to latch.db when latch.db does not yet exist.
+func migrateLegacyDBFileInDir(absDir, dbPath string) error {
+	if _, err := os.Stat(dbPath); err == nil {
+		return nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+
+	legacyDB := filepath.Join(absDir, LegacyDBFileName)
+	if _, err := os.Stat(legacyDB); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+
+	if err := os.Rename(legacyDB, dbPath); err != nil {
+		return err
+	}
+	for _, suffix := range []string{"-wal", "-shm"} {
+		oldSidecar := legacyDB + suffix
+		if _, err := os.Stat(oldSidecar); err == nil {
+			_ = os.Rename(oldSidecar, dbPath+suffix)
+		}
+	}
+	return nil
+}
+
+// MigrateManagedPaths rewrites persisted internal paths (managed todo screenshot attachments
+// and installed plugin paths) from oldDataDir to this store's current DataDir after a
+// cross-directory data migration (e.g. legacy MyBox -> Latch).
+func (s *Store) MigrateManagedPaths(oldDataDir string) error {
+	if s == nil || strings.TrimSpace(oldDataDir) == "" {
+		return nil
+	}
+	oldAbs, err := filepath.Abs(strings.TrimSpace(oldDataDir))
+	if err != nil {
+		return err
+	}
+	oldClean := filepath.Clean(oldAbs)
+	newClean := filepath.Clean(s.dataDir)
+	if strings.EqualFold(oldClean, newClean) && oldClean == newClean {
+		return nil
+	}
+
+	oldAttDir := filepath.Join(oldClean, "attachments")
+	newAttDir := s.attachmentsDir
+
+	return s.WithTx(func(tx *sql.Tx) error {
+		// 1. Rewrite managed todo screenshot targets inside <oldDataDir>/attachments.
+		type attRow struct {
+			id     string
+			target string
+		}
+		attRows, err := tx.Query(`SELECT id, target FROM todo_attachments WHERE managed = 1`)
+		if err != nil {
+			return err
+		}
+		var attUpdates []attRow
+		for attRows.Next() {
+			var id, target string
+			if err := attRows.Scan(&id, &target); err != nil {
+				attRows.Close()
+				return err
+			}
+			if rewritten, ok := rewritePathPrefix(target, oldAttDir, newAttDir); ok {
+				attUpdates = append(attUpdates, attRow{id: id, target: rewritten})
+			}
+		}
+		if err := attRows.Err(); err != nil {
+			attRows.Close()
+			return err
+		}
+		attRows.Close()
+
+		for _, u := range attUpdates {
+			if _, err := tx.Exec(`UPDATE todo_attachments SET target = ? WHERE id = ?`, u.target, u.id); err != nil {
+				return err
+			}
+		}
+
+		// 2. Rewrite plugin install paths rooted under <oldDataDir>.
+		type pluginRow struct {
+			id   string
+			path string
+		}
+		pRows, err := tx.Query(`SELECT plugin_id, install_path FROM plugins_state`)
+		if err != nil {
+			return err
+		}
+		var pUpdates []pluginRow
+		for pRows.Next() {
+			var id, installPath string
+			if err := pRows.Scan(&id, &installPath); err != nil {
+				pRows.Close()
+				return err
+			}
+			if rewritten, ok := rewritePathPrefix(installPath, oldClean, newClean); ok {
+				pUpdates = append(pUpdates, pluginRow{id: id, path: rewritten})
+			}
+		}
+		if err := pRows.Err(); err != nil {
+			pRows.Close()
+			return err
+		}
+		pRows.Close()
+
+		for _, u := range pUpdates {
+			if _, err := tx.Exec(`UPDATE plugins_state SET install_path = ? WHERE plugin_id = ?`, u.path, u.id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func rewritePathPrefix(rawPath, oldBase, newBase string) (string, bool) {
+	trimmed := strings.TrimSpace(rawPath)
+	if trimmed == "" {
+		return "", false
+	}
+	cleanPath := filepath.Clean(trimmed)
+	cleanOld := filepath.Clean(oldBase)
+
+	rel, err := filepath.Rel(cleanOld, cleanPath)
+	if err != nil && runtime.GOOS == "windows" {
+		if strings.HasPrefix(strings.ToLower(cleanPath), strings.ToLower(cleanOld+string(os.PathSeparator))) {
+			rel = cleanPath[len(cleanOld)+1:]
+			err = nil
+		}
+	}
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) || filepath.IsAbs(rel) {
+		return "", false
+	}
+	return filepath.Join(newBase, rel), true
 }
 
 func initAndMigrateWriteDB(writeDB *sql.DB) error {

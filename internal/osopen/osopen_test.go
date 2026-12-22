@@ -74,9 +74,9 @@ func TestIsVirtualAppPath(t *testing.T) {
 		"",
 		"   ",
 		`/Applications/WeChat.app`,
-		`C:\Program Files\MyBox\mybox.exe`,
+		`C:\Program Files\Latch\latch.exe`,
 		`/usr/share/applications/firefox.desktop`,
-		`https://github.com/1518830942/mybox`,
+		`https://github.com/1518830942/latch`,
 		`file:///Users/test/doc.pdf`,
 	}
 	for _, p := range diskOrURLCases {
@@ -124,14 +124,14 @@ func TestOpenURL_CrossPlatformAndInjectionDefense(t *testing.T) {
 
 	// Windows fallback (rundll32.exe url.dll,FileProtocolHandler, zero cmd /c)
 	winSpecs := withTestEnv(t, "windows", &fakeShell{ready: false})
-	if err := OpenURL("https://github.com/1518830942/mybox/releases"); err != nil {
+	if err := OpenURL("https://github.com/1518830942/latch/releases"); err != nil {
 		t.Fatalf("windows OpenURL error: %v", err)
 	}
 	if len(*winSpecs) != 1 ||
 		(*winSpecs)[0].Name != "rundll32.exe" ||
 		len((*winSpecs)[0].Args) != 2 ||
 		(*winSpecs)[0].Args[0] != "url.dll,FileProtocolHandler" ||
-		(*winSpecs)[0].Args[1] != "https://github.com/1518830942/mybox/releases" {
+		(*winSpecs)[0].Args[1] != "https://github.com/1518830942/latch/releases" {
 		t.Fatalf("windows OpenURL spec = %#v", *winSpecs)
 	}
 
@@ -306,12 +306,12 @@ func TestLaunchApp_CrossPlatformAndDefaultRunnerReap(t *testing.T) {
 	}
 
 	// Linux .desktop entry & plain executable
-	desktopFile := filepath.Join(tmpDir, "mybox.desktop")
+	desktopFile := filepath.Join(tmpDir, "latch.desktop")
 	if err := os.WriteFile(desktopFile, []byte("[Desktop Entry]"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	linuxSpecs := withTestEnv(t, "linux", &fakeShell{ready: false})
-	if err := LaunchApp("mybox.desktop", "MyBox", desktopFile); err != nil {
+	if err := LaunchApp("latch.desktop", "Latch", desktopFile); err != nil {
 		t.Fatalf("linux LaunchApp(.desktop) error: %v", err)
 	}
 	if len(*linuxSpecs) != 1 || (*linuxSpecs)[0].Name != "gio" || (*linuxSpecs)[0].Args[0] != "launch" {

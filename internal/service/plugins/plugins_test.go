@@ -18,9 +18,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/1518830942/mybox/internal/media"
-	"github.com/1518830942/mybox/internal/netutil"
-	"github.com/1518830942/mybox/internal/store"
+	"github.com/1518830942/latch/internal/media"
+	"github.com/1518830942/latch/internal/netutil"
+	"github.com/1518830942/latch/internal/store"
 	"github.com/egoist/mygo/audio"
 )
 
@@ -1139,7 +1139,7 @@ utools.onPluginEnter(function() {
 		t.Fatalf("expected 2 rendered items, got %d", len(view.Items))
 	}
 	if !strings.Contains(view.Items[0].CoverURL, "/bili/cover") || !strings.Contains(view.Items[0].CoverURL, mediaSrv.Token()) {
-		t.Fatalf("expected opaque mybox-bili://cover to resolve internally on host, got %q", view.Items[0].CoverURL)
+		t.Fatalf("expected opaque latch-bili://cover to resolve internally on host, got %q", view.Items[0].CoverURL)
 	}
 	if view.Items[1].CoverURL != "" {
 		t.Fatalf("expected unpermitted evil.example.com CoverURL to be stripped, got %q", view.Items[1].CoverURL)

@@ -11,7 +11,7 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/1518830942/mybox/internal/netutil"
+	"github.com/1518830942/latch/internal/netutil"
 	"github.com/egoist/mygo"
 )
 

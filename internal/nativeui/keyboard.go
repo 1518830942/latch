@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/1518830942/mybox/internal/service/vault"
+	"github.com/1518830942/latch/internal/service/vault"
 	"github.com/egoist/mygo/ui"
 )
 

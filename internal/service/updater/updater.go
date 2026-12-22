@@ -13,14 +13,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/1518830942/mybox/internal/netutil"
-	"github.com/1518830942/mybox/internal/osopen"
+	"github.com/1518830942/latch/internal/netutil"
+	"github.com/1518830942/latch/internal/osopen"
 	"github.com/egoist/mygo"
 )
 
 const (
-	DefaultVersion    = "1.1.2"
-	DefaultGitHubRepo = "1518830942/mybox-app"
+	DefaultVersion    = "1.2.0"
+	DefaultGitHubRepo = "1518830942/latch"
 
 	PhaseIdle        = "idle"
 	PhaseChecking    = "checking"

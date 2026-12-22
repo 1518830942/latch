@@ -18,18 +18,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/1518830942/mybox/internal/media"
-	"github.com/1518830942/mybox/internal/netutil"
-	"github.com/1518830942/mybox/internal/osopen"
-	"github.com/1518830942/mybox/internal/service/apps"
-	"github.com/1518830942/mybox/internal/service/favorites"
-	"github.com/1518830942/mybox/internal/service/filesearch"
-	"github.com/1518830942/mybox/internal/service/plugins"
-	"github.com/1518830942/mybox/internal/service/settings"
-	"github.com/1518830942/mybox/internal/service/todo"
-	"github.com/1518830942/mybox/internal/service/updater"
-	"github.com/1518830942/mybox/internal/service/vault"
-	"github.com/1518830942/mybox/internal/store"
+	"github.com/1518830942/latch/internal/media"
+	"github.com/1518830942/latch/internal/netutil"
+	"github.com/1518830942/latch/internal/osopen"
+	"github.com/1518830942/latch/internal/service/apps"
+	"github.com/1518830942/latch/internal/service/favorites"
+	"github.com/1518830942/latch/internal/service/filesearch"
+	"github.com/1518830942/latch/internal/service/plugins"
+	"github.com/1518830942/latch/internal/service/settings"
+	"github.com/1518830942/latch/internal/service/todo"
+	"github.com/1518830942/latch/internal/service/updater"
+	"github.com/1518830942/latch/internal/service/vault"
+	"github.com/1518830942/latch/internal/store"
 	"github.com/egoist/mygo/audio"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
@@ -580,7 +580,7 @@ func TestE2EFullUserLifecycleAndColdRestart(t *testing.T) {
 	}
 
 	dotenvPath := filepath.Join(workspaceDir, ".env")
-	if err := os.WriteFile(dotenvPath, []byte("MYBOX_ENV=production\nLOG_LEVEL=info\n"), 0o644); err != nil {
+	if err := os.WriteFile(dotenvPath, []byte("LATCH_ENV=production\nLOG_LEVEL=info\n"), 0o644); err != nil {
 		t.Fatalf("write .env: %v", err)
 	}
 
@@ -1419,7 +1419,7 @@ func TestE2ECrossPlatformLabelsAndMonkeyChaos(t *testing.T) {
 			t.Fatalf("domestic request must bypass proxy (nil, nil), got proxy=%v err=%v", cnProxy, err)
 		}
 
-		overseasReq, err := http.NewRequest(http.MethodGet, "https://api.github.com/repos/1518830942/mybox/releases/latest", nil)
+		overseasReq, err := http.NewRequest(http.MethodGet, "https://api.github.com/repos/1518830942/latch/releases/latest", nil)
 		if err != nil {
 			t.Fatalf("new overseas request: %v", err)
 		}
@@ -1678,7 +1678,7 @@ func applyVisualTheme(app *App, tester *ui.Tester, dark bool) {
 }
 
 func TestE2EVisualGalleryScreenshots(t *testing.T) {
-	exportDir := strings.TrimSpace(os.Getenv("MYBOX_EXPORT_SHOTS_DIR"))
+	exportDir := strings.TrimSpace(os.Getenv("LATCH_EXPORT_SHOTS_DIR"))
 
 	restorePlatform := SetPlatformOverride("darwin")
 	defer restorePlatform()
@@ -1721,7 +1721,7 @@ func TestE2EVisualGalleryScreenshots(t *testing.T) {
 		release: &updater.ReleaseInfo{
 			Version: "1.2.0",
 			Notes:   "• 新增极速 CRC32C 文件索引冷启动秒恢复\n• 优化深色主题白字主按钮对比度与迷你音乐悬浮窗队列体验",
-			URL:     "https://github.com/1518830942/mybox/releases/tag/v1.2.0",
+			URL:     "https://github.com/1518830942/latch/releases/tag/v1.3.0",
 			Install: func(context.Context, func(int64, int64)) error { return nil },
 		},
 	}
@@ -1791,7 +1791,7 @@ func TestE2EVisualGalleryScreenshots(t *testing.T) {
 	tdShot2, _ := stack.todoSvc.Add("核对窄屏 390px 底部动态岛多状态源收敛", "音乐播放与操作回执并存时自动折叠为 +1", "clipboard", "")
 	attImg2, _ := stack.todoSvc.AttachImageBytes(tdShot2.ID, "窄屏动态岛实测.png", todoThumbB)
 
-	_, _ = stack.todoSvc.CreateTodoWithURL("整理周五发版更新日志与回归报告", "同步更新跨平台构建产物校验码", "url", "https://github.com/1518830942/mybox", "GitHub 仓库主页", "https://github.com/1518830942/mybox")
+	_, _ = stack.todoSvc.CreateTodoWithURL("整理周五发版更新日志与回归报告", "同步更新跨平台构建产物校验码", "url", "https://github.com/1518830942/latch", "GitHub 仓库主页", "https://github.com/1518830942/latch")
 
 	// Seed Favorites across time so 12-day & 8-day unread items show restrained amber dusty dot, while today's item is clean!
 	_, _, _ = stack.favSvc.AddFromText("https://zhuanlan.zhihu.com/p/68012345", "纯 Go 桌面应用零 WebView 架构演进思考", true)

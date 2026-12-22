@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/1518830942/mybox/internal/pinyin"
+	"github.com/1518830942/latch/internal/pinyin"
 )
 
 const (

@@ -15,8 +15,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/1518830942/mybox/internal/service/apps"
-	"github.com/1518830942/mybox/internal/service/settings"
+	"github.com/1518830942/latch/internal/service/apps"
+	"github.com/1518830942/latch/internal/service/settings"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
@@ -193,7 +193,8 @@ func CalcPanelPosition(workX, workY, workW, workH, winW, winH int) (int, int) {
 }
 
 // RenderTrayIconPNG draws a crisp, anti-aliased black-on-transparent template PNG icon
-// (rounded command box with ">_" launcher motif) purely in Go memory with zero external assets.
+// (Latch precision pill-toggle track with engaged slider knob and center indicator slit)
+// purely in Go memory with zero external assets.
 func RenderTrayIconPNG(size int) ([]byte, error) {
 	if size == 0 {
 		size = DefaultTrayIconSize
@@ -205,36 +206,44 @@ func RenderTrayIconPNG(size int) ([]byte, error) {
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 	fs := float64(size)
 
-	// Normalized geometry scaled proportionally to size.
-	margin := fs * 0.11
-	half := (fs - 2*margin) * 0.5
+	// Normalized horizontal pill-toggle geometry matching Latch's hardware icon motif.
 	cx, cy := fs*0.5, fs*0.5
-	cornerR := fs * 0.22
-	borderHalfW := max(0.75, fs*0.042)
-	glyphHalfW := max(0.72, fs*0.045)
+	trackHalfW := fs * 0.42
+	trackHalfH := fs * 0.27
+	trackR := trackHalfH
+	strokeHalf := max(0.72, fs*0.048)
 
-	// Prompt chevron ">" vertices and underscore bar "_" segment inside the box.
-	chevTopX, chevTopY := fs*0.32, fs*0.35
-	chevTipX, chevTipY := fs*0.49, fs*0.50
-	chevBotX, chevBotY := fs*0.32, fs*0.65
+	// Engaged sliding latch knob on the right side of the pill track.
+	knobCX := cx + fs*0.145
+	knobCY := cy
+	knobR := fs * 0.175
 
-	barX1, barY1 := fs*0.55, fs*0.64
-	barX2, barY2 := fs*0.71, fs*0.64
+	// Vertical center indicator slit carved out of the solid knob (negative space).
+	slitHalfH := fs * 0.082
+	slitHalfW := max(0.58, fs*0.030)
+
+	// Left subtle strike-pin detent dot inside the open track.
+	detentCX := cx - fs*0.175
+	detentCY := cy
+	detentR := max(0.95, fs*0.056)
 
 	for py := 0; py < size; py++ {
 		y := float64(py) + 0.5
 		for px := 0; px < size; px++ {
 			x := float64(px) + 0.5
 
-			// Signed distance to rounded rectangle outline.
-			boxDist := math.Abs(sdRoundedBox(x-cx, y-cy, half, half, cornerR)) - borderHalfW
+			// 1. Pill-track outline stroke.
+			trackSD := math.Abs(sdRoundedBox(x-cx, y-cy, trackHalfW, trackHalfH, trackR)) - strokeHalf
 
-			// Signed distance to ">" chevron and "_" cursor bar.
-			dChev1 := distToSegment(x, y, chevTopX, chevTopY, chevTipX, chevTipY) - glyphHalfW
-			dChev2 := distToSegment(x, y, chevTipX, chevTipY, chevBotX, chevBotY) - glyphHalfW
-			dBar := distToSegment(x, y, barX1, barY1, barX2, barY2) - glyphHalfW
+			// 2. Solid right slider knob with carved vertical LED slit (CSG subtraction: max(knob, -slit)).
+			knobFillSD := math.Hypot(x-knobCX, y-knobCY) - knobR
+			slitSD := distToSegment(x, y, knobCX, knobCY-slitHalfH, knobCX, knobCY+slitHalfH) - slitHalfW
+			knobSD := max(knobFillSD, -slitSD)
 
-			minDist := min(boxDist, min(dChev1, min(dChev2, dBar)))
+			// 3. Small left lock detent pin.
+			detentSD := math.Hypot(x-detentCX, y-detentCY) - detentR
+
+			minDist := min(trackSD, min(knobSD, detentSD))
 			coverage := clamp01(0.5 - minDist)
 			if coverage <= 0 {
 				continue
@@ -291,17 +300,17 @@ func clamp01(v float64) float64 {
 func BuildAppMenuItems() []*mygo.MenuItem {
 	return []*mygo.MenuItem{
 		{
-			Label: "MyBox",
+			Label: "Latch",
 			Submenu: []*mygo.MenuItem{
 				{
 					ID:    MenuIDAppHide,
-					Label: "隐藏 MyBox",
+					Label: "隐藏 Latch",
 					Role:  mygo.RoleHide,
 				},
 				mygo.Separator(),
 				{
 					ID:          MenuIDAppQuit,
-					Label:       "退出 MyBox",
+					Label:       "退出 Latch",
 					Role:        mygo.RoleQuit,
 					Accelerator: "CmdOrCtrl+Q",
 				},
@@ -337,9 +346,9 @@ func BuildTrayMenuItems(
 	onToggleOpenAtLogin func(item *mygo.MenuItem, win *mygo.Window),
 	onQuit func(),
 ) []*mygo.MenuItem {
-	toggleLabel := "打开 / 隐藏 MyBox"
+	toggleLabel := "打开 / 隐藏 Latch"
 	if sc := strings.TrimSpace(shortcut); sc != "" {
-		toggleLabel = fmt.Sprintf("打开 / 隐藏 MyBox (%s)", sc)
+		toggleLabel = fmt.Sprintf("打开 / 隐藏 Latch (%s)", sc)
 	}
 
 	return []*mygo.MenuItem{
@@ -372,7 +381,7 @@ func BuildTrayMenuItems(
 		mygo.Separator(),
 		{
 			ID:    TrayMenuIDQuit,
-			Label: "退出 MyBox",
+			Label: "退出 Latch",
 			Click: func(*mygo.MenuItem, *mygo.Window) {
 				if onQuit != nil {
 					onQuit()
@@ -1002,9 +1011,9 @@ func (s *Shell) TrayMenuItems() []*mygo.MenuItem {
 
 func formatTrayToolTip(shortcut string) string {
 	if sc := strings.TrimSpace(shortcut); sc != "" {
-		return fmt.Sprintf("MyBox (%s)", sc)
+		return fmt.Sprintf("Latch (%s)", sc)
 	}
-	return "MyBox"
+	return "Latch"
 }
 
 // RebindShortcut atomically registers newShortcut before unregistering oldShortcut,
@@ -1151,7 +1160,7 @@ func (s *Shell) buildWindowOptions() mygo.WindowOptions {
 	x, y := CalcPanelPosition(work.X, work.Y, work.Width, work.Height, PanelWidth, PanelHeight)
 
 	return mygo.WindowOptions{
-		Title:           "MyBox",
+		Title:           "Latch",
 		Width:           PanelWidth,
 		Height:          PanelHeight,
 		MinWidth:        PanelMinWidth,
@@ -1190,7 +1199,7 @@ func (s *Shell) defaultTrayFactory(iconPNG []byte, items []*mygo.MenuItem, toolT
 		return nil, errors.New("桌面运行环境尚未就绪")
 	}
 	tray, err := mygo.NewTray(mygo.TrayOptions{
-		ID:             "mybox-main-tray",
+		ID:             "latch-main-tray",
 		Icon:           iconPNG,
 		IconIsTemplate: true,
 		ToolTip:        toolTip,
@@ -1271,7 +1280,7 @@ func (s *Shell) Run() error {
 		return errors.New("桌面宿主尚未初始化")
 	}
 
-	mygo.App.SetName("MyBox")
+	mygo.App.SetName("Latch")
 	if !mygo.App.RequestSingleInstanceLock() {
 		return nil
 	}

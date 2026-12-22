@@ -111,7 +111,7 @@ func newAudioEngine(
 	localURLCheck func(string) bool,
 ) *audioEngine {
 	if strings.TrimSpace(tempDir) == "" {
-		tempDir = filepath.Join(os.TempDir(), "mybox-audio")
+		tempDir = filepath.Join(os.TempDir(), "latch-audio")
 	}
 	_ = os.MkdirAll(tempDir, 0o700)
 	return &audioEngine{

@@ -21,10 +21,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/1518830942/mybox/internal/media"
-	"github.com/1518830942/mybox/internal/netutil"
-	"github.com/1518830942/mybox/internal/pinyin"
-	"github.com/1518830942/mybox/internal/store"
+	"github.com/1518830942/latch/internal/media"
+	"github.com/1518830942/latch/internal/netutil"
+	"github.com/1518830942/latch/internal/pinyin"
+	"github.com/1518830942/latch/internal/store"
 )
 
 const (

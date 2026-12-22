@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/1518830942/mybox/internal/service/apps"
-	"github.com/1518830942/mybox/internal/service/settings"
-	"github.com/1518830942/mybox/internal/store"
+	"github.com/1518830942/latch/internal/service/apps"
+	"github.com/1518830942/latch/internal/service/settings"
+	"github.com/1518830942/latch/internal/store"
 	"github.com/egoist/mygo"
 )
 
@@ -422,7 +422,7 @@ func TestRenderTrayIconPNG(t *testing.T) {
 func TestBuildAppMenuItems_NoPanelShortcutInterception(t *testing.T) {
 	items := BuildAppMenuItems()
 	if len(items) != 2 {
-		t.Fatalf("expected 2 top-level menus (MyBox, 编辑), got %d", len(items))
+		t.Fatalf("expected 2 top-level menus (Latch, 编辑), got %d", len(items))
 	}
 
 	foundRoles := make(map[mygo.MenuRole]bool)
@@ -858,11 +858,11 @@ func TestShortcutRebind_SuccessSkipAndConflictRollback(t *testing.T) {
 	if !fakeReg.IsRegistered("Alt+Q") || shell.ActiveShortcut() != "Alt+Q" {
 		t.Fatalf("expected new shortcut Alt+Q active, got %q", shell.ActiveShortcut())
 	}
-	if toggleItem := fakeTray.ItemByID(TrayMenuIDToggle); toggleItem == nil || toggleItem.Label != "打开 / 隐藏 MyBox (Alt+Q)" {
+	if toggleItem := fakeTray.ItemByID(TrayMenuIDToggle); toggleItem == nil || toggleItem.Label != "打开 / 隐藏 Latch (Alt+Q)" {
 		t.Fatalf("expected tray toggle label updated to Alt+Q, got %+v", toggleItem)
 	}
-	if fakeTray.ToolTip() != "MyBox (Alt+Q)" {
-		t.Fatalf("expected tray tooltip 'MyBox (Alt+Q)', got %q", fakeTray.ToolTip())
+	if fakeTray.ToolTip() != "Latch (Alt+Q)" {
+		t.Fatalf("expected tray tooltip 'Latch (Alt+Q)', got %q", fakeTray.ToolTip())
 	}
 
 	// 3. Conflict rollback: target shortcut occupied by another process.
@@ -878,7 +878,7 @@ func TestShortcutRebind_SuccessSkipAndConflictRollback(t *testing.T) {
 	if settingsSvc.CurrentConfig().Shortcut != "Alt+Q" {
 		t.Fatalf("expected settings config rolled back to Alt+Q, got %q", settingsSvc.CurrentConfig().Shortcut)
 	}
-	if toggleItem := fakeTray.ItemByID(TrayMenuIDToggle); toggleItem == nil || toggleItem.Label != "打开 / 隐藏 MyBox (Alt+Q)" {
+	if toggleItem := fakeTray.ItemByID(TrayMenuIDToggle); toggleItem == nil || toggleItem.Label != "打开 / 隐藏 Latch (Alt+Q)" {
 		t.Fatalf("expected tray menu label preserved as Alt+Q on rollback, got %+v", toggleItem)
 	}
 
@@ -951,9 +951,9 @@ func TestTrayClickAndOpenAtLoginBidirectionalSync(t *testing.T) {
 		t.Fatal("expected second tray left-click to hide visible panel")
 	}
 
-	// 2. Tray menu "打开 / 隐藏 MyBox" item toggles panel.
+	// 2. Tray menu "打开 / 隐藏 Latch" item toggles panel.
 	toggleItem := fakeTray.ItemByID(TrayMenuIDToggle)
-	if toggleItem == nil || toggleItem.Label != "打开 / 隐藏 MyBox (Alt+Space)" {
+	if toggleItem == nil || toggleItem.Label != "打开 / 隐藏 Latch (Alt+Space)" {
 		t.Fatalf("unexpected toggle tray menu item: %+v", toggleItem)
 	}
 	toggleItem.Click(toggleItem, nil)
@@ -1006,9 +1006,9 @@ func TestTrayClickAndOpenAtLoginBidirectionalSync(t *testing.T) {
 		t.Fatal("expected tray menu snapshot to remain unchecked after failed SetOpenAtLogin")
 	}
 
-	// 7. Tray menu "退出 MyBox" enters quitting state without touching native loop when !App.IsReady().
+	// 7. Tray menu "退出 Latch" enters quitting state without touching native loop when !App.IsReady().
 	quitItem := fakeTray.ItemByID(TrayMenuIDQuit)
-	if quitItem == nil || quitItem.Label != "退出 MyBox" {
+	if quitItem == nil || quitItem.Label != "退出 Latch" {
 		t.Fatalf("unexpected quit menu item: %+v", quitItem)
 	}
 	if len(shell.TrayMenuItems()) == 0 {
@@ -1228,7 +1228,7 @@ func TestNilSafetyAndPreReadyGuards(t *testing.T) {
 
 	var trayAdapter *mygoTrayAdapter
 	trayAdapter.SetMenuItems(nil)
-	trayAdapter.SetToolTip("MyBox")
+	trayAdapter.SetToolTip("Latch")
 	off := trayAdapter.OnClick(func() {})
 	off()
 	trayAdapter.Destroy()
@@ -1249,7 +1249,7 @@ func TestNilSafetyAndPreReadyGuards(t *testing.T) {
 	if pw, rw := shell.defaultWindowFactory(); pw != nil || rw != nil {
 		t.Fatal("expected defaultWindowFactory to return nil safely before App.IsReady()")
 	}
-	if tb, err := shell.defaultTrayFactory([]byte("png"), nil, "MyBox"); tb != nil || err == nil {
+	if tb, err := shell.defaultTrayFactory([]byte("png"), nil, "Latch"); tb != nil || err == nil {
 		t.Fatal("expected defaultTrayFactory to return safe error before App.IsReady()")
 	}
 }

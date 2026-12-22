@@ -11,8 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/1518830942/mybox/internal/osopen"
-	"github.com/1518830942/mybox/internal/store"
+	"github.com/1518830942/latch/internal/osopen"
+	"github.com/1518830942/latch/internal/store"
 )
 
 func openTestVault(t *testing.T) (*Service, *store.Store, string) {

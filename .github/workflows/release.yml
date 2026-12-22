@@ -73,7 +73,7 @@ jobs:
         run: |
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
-              --title "MyBox $TAG (纯原生 UI · 支持应用内一键更新)" --generate-notes
+              --title "Latch $TAG (纯原生 UI · 支持应用内一键更新)" --generate-notes
           fi
 
   package:
@@ -141,15 +141,15 @@ jobs:
               rel_dir="build/release/windows-${arch}"
               stage="build/portable-windows-${arch}"
               rm -rf "$stage"
-              mkdir -p "${stage}/MyBox"
-              cp "${rel_dir}/MyBox.exe" "${stage}/MyBox/MyBox.exe"
+              mkdir -p "${stage}/Latch"
+              cp "${rel_dir}/Latch.exe" "${stage}/Latch/Latch.exe"
               if [ -f "${rel_dir}/.mygo-files" ]; then
-                cp "${rel_dir}/.mygo-files" "${stage}/MyBox/.mygo-files"
+                cp "${rel_dir}/.mygo-files" "${stage}/Latch/.mygo-files"
               fi
               if [ -d "${rel_dir}/resources" ]; then
-                cp -R "${rel_dir}/resources" "${stage}/MyBox/resources"
+                cp -R "${rel_dir}/resources" "${stage}/Latch/resources"
               fi
-              (cd "$stage" && zip -qr "../../upload-assets/mybox-${VERSION}-windows-${arch}-portable.zip" MyBox)
+              (cd "$stage" && zip -qr "../../upload-assets/latch-${VERSION}-windows-${arch}-portable.zip" Latch)
             done
           elif [ "${{ matrix.name }}" = "Linux" ]; then
             for dir in build/release/linux-amd64 build/release/linux-arm64; do

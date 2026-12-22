@@ -107,7 +107,7 @@ func TestMatchDomainAndDomesticRouting(t *testing.T) {
 	}
 
 	overseasOrInvalid := []string{
-		"https://api.github.com/repos/1518830942/mybox/releases/latest",
+		"https://api.github.com/repos/1518830942/latch/releases/latest",
 		"https://douyin.com.evil.com/phish",
 		"https://bilibili.com.attacker.org/video",
 		"javascript:alert(1)",
@@ -649,7 +649,7 @@ func TestTUNFakeIPDomesticDirectDNSBypassAndPureTUNCompatibility(t *testing.T) {
 	}
 
 	// 2. Domestic domain when UDP :53 is also TUN-intercepted AND overseas domain in pure-TUN mode succeed on port 80/443.
-	for _, u := range []string{"http://v.douyin.com/iRNBho6u/", "http://api.github.com/repos/1518830942/mybox/releases/latest"} {
+	for _, u := range []string{"http://v.douyin.com/iRNBho6u/", "http://api.github.com/repos/1518830942/latch/releases/latest"} {
 		r2, err2 := smart.Get(u)
 		if err2 != nil {
 			t.Fatalf("pure-TUN Fake-IP request %s failed: %v", u, err2)

@@ -11,7 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/1518830942/mybox/internal/store"
+	"github.com/1518830942/latch/internal/store"
 	"github.com/egoist/mygo"
 )
 

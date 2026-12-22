@@ -19,9 +19,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/1518830942/mybox/internal/netutil"
-	"github.com/1518830942/mybox/internal/osopen"
-	"github.com/1518830942/mybox/internal/store"
+	"github.com/1518830942/latch/internal/netutil"
+	"github.com/1518830942/latch/internal/osopen"
+	"github.com/1518830942/latch/internal/store"
 	"github.com/dop251/goja"
 )
 
@@ -866,7 +866,7 @@ func (rt *pluginRuntime) installUtoolsSandbox() error {
 
 	// Strictly expose media/music capabilities ONLY to plugins declaring "audio" permission.
 	// External third-party plugins never receive raw mediaSrv.Token() values; they receive opaque
-	// mybox-bili:// descriptors that Go resolves internally.
+	// latch-bili:// descriptors that Go resolves internally.
 	if rt.hasPerm("audio") {
 		_ = utools.Set("biliCoverUrl", func(call goja.FunctionCall) goja.Value {
 			pic := jsString(call.Argument(0))
@@ -877,7 +877,7 @@ func (rt *pluginRuntime) installUtoolsSandbox() error {
 			if !ok {
 				return vm.ToValue("")
 			}
-			return vm.ToValue("mybox-bili://cover?url=" + url.QueryEscape(norm))
+			return vm.ToValue("latch-bili://cover?url=" + url.QueryEscape(norm))
 		})
 		_ = utools.Set("biliAudioUrl", func(call goja.FunctionCall) goja.Value {
 			bvid := strings.TrimSpace(jsString(call.Argument(0)))
@@ -892,9 +892,9 @@ func (rt *pluginRuntime) installUtoolsSandbox() error {
 				return vm.ToValue("")
 			}
 			if cid > 0 {
-				return vm.ToValue(fmt.Sprintf("mybox-bili://audio?bvid=%s&cid=%d", bvid, cid))
+				return vm.ToValue(fmt.Sprintf("latch-bili://audio?bvid=%s&cid=%d", bvid, cid))
 			}
-			return vm.ToValue("mybox-bili://audio?bvid=" + bvid)
+			return vm.ToValue("latch-bili://audio?bvid=" + bvid)
 		})
 
 		musicObj := vm.NewObject()
@@ -1198,7 +1198,7 @@ func (rt *pluginRuntime) sanitizeCoverURL(raw string) string {
 		return ""
 	}
 	if rt.hasPerm("audio") {
-		if strings.HasPrefix(trimmed, "mybox-bili://cover") {
+		if strings.HasPrefix(trimmed, "latch-bili://cover") || strings.HasPrefix(trimmed, "mybox-bili://cover") {
 			if u, err := url.Parse(trimmed); err == nil {
 				return rt.svc.buildBiliCoverURL(u.Query().Get("url"))
 			}
@@ -1230,7 +1230,7 @@ func (rt *pluginRuntime) validateAndResolveAudioURL(rawAudio, bvid string, cid i
 		return ""
 	}
 	if rt.hasPerm("audio") {
-		if strings.HasPrefix(trimmed, "mybox-bili://audio") {
+		if strings.HasPrefix(trimmed, "latch-bili://audio") || strings.HasPrefix(trimmed, "mybox-bili://audio") {
 			u, err := url.Parse(trimmed)
 			if err != nil {
 				return ""
@@ -1398,15 +1398,15 @@ func redactProtectedURLForExternalJS(rawURL, pic, bvid string, cid int64, isCove
 	}
 	if isCover {
 		if norm, ok := normalizeBiliCoverInput(pic); ok {
-			return "mybox-bili://cover?url=" + url.QueryEscape(norm)
+			return "latch-bili://cover?url=" + url.QueryEscape(norm)
 		}
 		return ""
 	}
 	if isValidBVID(strings.TrimSpace(bvid)) {
 		if cid > 0 {
-			return fmt.Sprintf("mybox-bili://audio?bvid=%s&cid=%d", strings.TrimSpace(bvid), cid)
+			return fmt.Sprintf("latch-bili://audio?bvid=%s&cid=%d", strings.TrimSpace(bvid), cid)
 		}
-		return "mybox-bili://audio?bvid=" + strings.TrimSpace(bvid)
+		return "latch-bili://audio?bvid=" + strings.TrimSpace(bvid)
 	}
 	return ""
 }

@@ -18,12 +18,12 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/1518830942/mybox/internal/media"
-	"github.com/1518830942/mybox/internal/netutil"
-	"github.com/1518830942/mybox/internal/osopen"
-	"github.com/1518830942/mybox/internal/pinyin"
-	"github.com/1518830942/mybox/internal/snapcache"
-	"github.com/1518830942/mybox/internal/store"
+	"github.com/1518830942/latch/internal/media"
+	"github.com/1518830942/latch/internal/netutil"
+	"github.com/1518830942/latch/internal/osopen"
+	"github.com/1518830942/latch/internal/pinyin"
+	"github.com/1518830942/latch/internal/snapcache"
+	"github.com/1518830942/latch/internal/store"
 	"github.com/egoist/mygo"
 )
 

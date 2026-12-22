@@ -59,8 +59,8 @@ var (
 	ColorHairline      = colorHairline
 )
 
-// MyBoxLightTheme returns the Tinycast/Raycast-inspired crisp cool alabaster light theme.
-func MyBoxLightTheme() *ui.Theme {
+// LatchLightTheme returns the Tinycast/Raycast-inspired crisp cool alabaster light theme.
+func LatchLightTheme() *ui.Theme {
 	t := ui.LightTheme()
 	t.Dark = false
 	t.Radius = 8
@@ -93,8 +93,8 @@ func MyBoxLightTheme() *ui.Theme {
 	return t
 }
 
-// MyBoxDarkTheme returns the Raycast-inspired deep cool obsidian dark theme.
-func MyBoxDarkTheme() *ui.Theme {
+// LatchDarkTheme returns the Raycast-inspired deep cool obsidian dark theme.
+func LatchDarkTheme() *ui.Theme {
 	t := ui.DarkTheme()
 	t.Dark = true
 	t.Radius = 8

@@ -13,17 +13,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/1518830942/mybox/internal/media"
-	"github.com/1518830942/mybox/internal/osopen"
-	"github.com/1518830942/mybox/internal/service/apps"
-	"github.com/1518830942/mybox/internal/service/favorites"
-	"github.com/1518830942/mybox/internal/service/filesearch"
-	"github.com/1518830942/mybox/internal/service/plugins"
-	"github.com/1518830942/mybox/internal/service/settings"
-	"github.com/1518830942/mybox/internal/service/todo"
-	"github.com/1518830942/mybox/internal/service/updater"
-	"github.com/1518830942/mybox/internal/service/vault"
-	"github.com/1518830942/mybox/internal/store"
+	"github.com/1518830942/latch/internal/media"
+	"github.com/1518830942/latch/internal/osopen"
+	"github.com/1518830942/latch/internal/service/apps"
+	"github.com/1518830942/latch/internal/service/favorites"
+	"github.com/1518830942/latch/internal/service/filesearch"
+	"github.com/1518830942/latch/internal/service/plugins"
+	"github.com/1518830942/latch/internal/service/settings"
+	"github.com/1518830942/latch/internal/service/todo"
+	"github.com/1518830942/latch/internal/service/updater"
+	"github.com/1518830942/latch/internal/service/vault"
+	"github.com/1518830942/latch/internal/store"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 )
@@ -1168,7 +1168,7 @@ func TestZeroHitFallbacksDrawerAutoCloseAndShortcutConflictRollback(t *testing.T
 
 func TestSlowAppLaunchSpinnerNonBlockingUIAndCancelSafety(t *testing.T) {
 	h := newTestHarness(t)
-	exportDir := strings.TrimSpace(os.Getenv("MYBOX_EXPORT_SHOTS_DIR"))
+	exportDir := strings.TrimSpace(os.Getenv("LATCH_EXPORT_SHOTS_DIR"))
 
 	startedCh := make(chan struct{}, 2)
 	releaseCh := make(chan struct{})
@@ -1253,7 +1253,7 @@ func TestSlowAppLaunchSpinnerNonBlockingUIAndCancelSafety(t *testing.T) {
 	}
 
 	// 3. Cancellation race guard: if user presses Esc to hide while a second slow launch is still running,
-	// and re-summons MyBox, the old background launch finishing later must NOT re-hide the fresh session!
+	// and re-summons Latch, the old background launch finishing later must NOT re-hide the fresh session!
 	startedCh2 := make(chan struct{}, 1)
 	releaseCh2 := make(chan struct{})
 	h.appsProv.mu.Lock()
@@ -1279,7 +1279,7 @@ func TestSlowAppLaunchSpinnerNonBlockingUIAndCancelSafety(t *testing.T) {
 			h.app.launchingAppKey.Peek(), h.app.query.Peek(), h.hideCount)
 	}
 
-	// User re-summons MyBox and starts typing something new; slow launch 2 finishes in the background.
+	// User re-summons Latch and starts typing something new; slow launch 2 finishes in the background.
 	h.app.HandleWindowShown()
 	tester.Type("新待办草稿")
 	tester.Frame()
@@ -1290,7 +1290,7 @@ func TestSlowAppLaunchSpinnerNonBlockingUIAndCancelSafety(t *testing.T) {
 	tester.Frame()
 
 	if h.hideCount != hideAfterResummon {
-		t.Fatalf("stale background launch unexpectedly closed re-summoned MyBox! hideCount=%d want %d",
+		t.Fatalf("stale background launch unexpectedly closed re-summoned Latch! hideCount=%d want %d",
 			h.hideCount, hideAfterResummon)
 	}
 	if h.app.query.Peek() != "新待办草稿" {

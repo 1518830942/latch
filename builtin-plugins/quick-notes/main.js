@@ -1,4 +1,4 @@
-// MyBox 内置原生 JS 插件：速记便签（纯 Goja 沙箱 · 主面板与置顶悬浮窗双向同步）
+// Latch 内置原生 JS 插件：速记便签（纯 Goja 沙箱 · 主面板与置顶悬浮窗双向同步）
 (function () {
   var STORAGE_KEY = 'draft_text_v1';
   var FLOAT_ID = 'quick-notes-float';

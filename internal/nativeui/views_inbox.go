@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/1518830942/mybox/internal/netutil"
-	"github.com/1518830942/mybox/internal/service/favorites"
-	"github.com/1518830942/mybox/internal/service/todo"
+	"github.com/1518830942/latch/internal/netutil"
+	"github.com/1518830942/latch/internal/service/favorites"
+	"github.com/1518830942/latch/internal/service/todo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"

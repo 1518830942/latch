@@ -186,7 +186,7 @@ func TestIconUpdateETagRefreshAndUnregister(t *testing.T) {
 	v1 := append([]byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}, []byte("version-1")...)
 	v2 := append([]byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}, []byte("version-2-updated")...)
 
-	iconURL := srv.RegisterIcon("mybox-updater", v1)
+	iconURL := srv.RegisterIcon("latch-updater", v1)
 
 	resp1, err := client.Get(iconURL)
 	if err != nil {
@@ -212,7 +212,7 @@ func TestIconUpdateETagRefreshAndUnregister(t *testing.T) {
 	}
 
 	// Update icon -> new ETag must immediately take effect and bypass old ETag.
-	_ = srv.RegisterIcon("mybox-updater", v2)
+	_ = srv.RegisterIcon("latch-updater", v2)
 	reqV2, _ := http.NewRequest(http.MethodGet, iconURL, nil)
 	reqV2.Header.Set("If-None-Match", etag1)
 	resp2, err := client.Do(reqV2)
@@ -233,8 +233,8 @@ func TestIconUpdateETagRefreshAndUnregister(t *testing.T) {
 	}
 
 	// UnregisterIcon -> immediate cache clear & HTTP 404.
-	srv.UnregisterIcon("mybox-updater")
-	if _, ok := srv.CachedIcon("mybox-updater"); ok {
+	srv.UnregisterIcon("latch-updater")
+	if _, ok := srv.CachedIcon("latch-updater"); ok {
 		t.Fatalf("expected CachedIcon miss after UnregisterIcon")
 	}
 	resp404, err := client.Get(iconURL)

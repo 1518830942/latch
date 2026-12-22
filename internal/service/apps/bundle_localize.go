@@ -13,8 +13,8 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/1518830942/mybox/internal/osopen"
-	"github.com/1518830942/mybox/internal/pinyin"
+	"github.com/1518830942/latch/internal/osopen"
+	"github.com/1518830942/latch/internal/pinyin"
 )
 
 const (

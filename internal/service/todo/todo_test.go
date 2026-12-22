@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/1518830942/mybox/internal/media"
-	"github.com/1518830942/mybox/internal/netutil"
-	"github.com/1518830942/mybox/internal/osopen"
-	"github.com/1518830942/mybox/internal/store"
+	"github.com/1518830942/latch/internal/media"
+	"github.com/1518830942/latch/internal/netutil"
+	"github.com/1518830942/latch/internal/osopen"
+	"github.com/1518830942/latch/internal/store"
 )
 
 var samplePNGBytes = []byte{
@@ -128,7 +128,7 @@ func TestExternalFilesNeverDeletedAcrossDeleteRestoreCycle(t *testing.T) {
 	if svc.isManagedAttachmentPath(extImgPath) {
 		t.Fatal("external image path must not be classified as managed")
 	}
-	escapePath := filepath.Join(st.AttachmentsDir(), "..", "mybox.db")
+	escapePath := filepath.Join(st.AttachmentsDir(), "..", "latch.db")
 	if svc.isManagedAttachmentPath(escapePath) {
 		t.Fatal(".. traversal path must not be classified as managed")
 	}

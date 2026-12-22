@@ -1,4 +1,4 @@
-module github.com/1518830942/mybox
+module github.com/1518830942/latch
 
 go 1.27.4
 

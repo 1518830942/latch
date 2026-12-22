@@ -9,8 +9,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/1518830942/mybox/internal/service/plugins"
-	"github.com/1518830942/mybox/internal/service/settings"
+	"github.com/1518830942/latch/internal/service/plugins"
+	"github.com/1518830942/latch/internal/service/settings"
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -450,7 +450,7 @@ func (d *NativeFloatingDriver) mountFloatingContext(winID string) {
 	if ctx == nil {
 		return
 	}
-	ctx.SetThemes(MyBoxLightTheme(), MyBoxDarkTheme())
+	ctx.SetThemes(LatchLightTheme(), LatchDarkTheme())
 	d.app.registerFloatCtx(winID, ctx)
 	ui.OnCleanup(func() {
 		d.app.unregisterFloatCtx(winID, ctx)
@@ -463,9 +463,9 @@ func (d *NativeFloatingDriver) mountFloatingContext(winID string) {
 		}
 		switch mode {
 		case settings.ThemeLight:
-			c.SetTheme(MyBoxLightTheme())
+			c.SetTheme(LatchLightTheme())
 		case settings.ThemeDark:
-			c.SetTheme(MyBoxDarkTheme())
+			c.SetTheme(LatchDarkTheme())
 		default:
 			c.SetTheme(nil)
 		}

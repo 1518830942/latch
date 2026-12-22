@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/1518830942/mybox/internal/netutil"
+	"github.com/1518830942/latch/internal/netutil"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )

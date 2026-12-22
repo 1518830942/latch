@@ -16,9 +16,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/1518830942/mybox/internal/osopen"
-	"github.com/1518830942/mybox/internal/snapcache"
-	"github.com/1518830942/mybox/internal/store"
+	"github.com/1518830942/latch/internal/osopen"
+	"github.com/1518830942/latch/internal/snapcache"
+	"github.com/1518830942/latch/internal/store"
 )
 
 const (

@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/1518830942/mybox/internal/store"
+	"github.com/1518830942/latch/internal/store"
 )
 
 func openTestStore(t *testing.T) (*store.Store, string) {

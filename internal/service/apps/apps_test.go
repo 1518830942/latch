@@ -14,9 +14,9 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"github.com/1518830942/mybox/internal/media"
-	"github.com/1518830942/mybox/internal/osopen"
-	"github.com/1518830942/mybox/internal/store"
+	"github.com/1518830942/latch/internal/media"
+	"github.com/1518830942/latch/internal/osopen"
+	"github.com/1518830942/latch/internal/store"
 )
 
 var fakePNGv1 = []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 'v', '1'}
