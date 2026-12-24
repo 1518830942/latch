@@ -2,6 +2,15 @@
 
 所有面向用户的重要功能与体验变更均记录在此文件中。
 
+## [1.2.1] - 2026-12-24
+
+### Windows 应用发现与启动体验增强
+- **修复 Windows 端搜不到 Xshell 等传统桌面/绿色版应用的问题**：
+  - 在原有 `shell:AppsFolder` 基础上，新增 Windows 多源应用扫描：递归扫描系统与用户开始菜单（`Start Menu\Programs`）、当前用户/公共/OneDrive 及企业重定向桌面快捷方式、任务栏固定应用快捷方式，以及注册表 `App Paths` 与 64/32 位 `Uninstall`（含 `WOW6432Node`）；
+  - 桌面与开始菜单 `.lnk` 经 COM `IShellLinkW` 解析目标路径，仅保留真实可执行程序并过滤卸载器、运行库、帮助文档与普通文件快捷方式，同时支持按目标 `.exe` 路径与名称双重去重，避免重复项；
+  - 针对 InstallShield/MSI 软件（如 NetSarang Xshell 7/8）自动跳过 `C:\Windows\Installer\` 图标桩路径并精准回退匹配安装目录主程序 `Xshell.exe`；
+  - Windows 后台启动器直接运行 `.exe` 时自动将工作目录设为程序所在文件夹，更好兼容绿色便携版软件。
+
 ## [1.2.0] - 2026-12-22
 
 ### 品牌升级与全新硬件级图标

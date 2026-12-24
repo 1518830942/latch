@@ -142,3 +142,15 @@
 3. **零丢失旧版 MyBox 数据自动迁移**：
    - `store.Open` 新增同目录 `mybox.db → latch.db` 就地平滑升级；
    - `main.go` 首次启动检测旧版默认 `MyBox` 数据目录存在且新 `Latch` 目录尚未建库时，自动执行非破坏性复制迁移（保留原 `MyBox` 目录作备份）并通过 `Store.MigrateManagedPaths` 事务同步改写托管截图与插件安装路径；新增专项单测验证迁移幂等性与完整性。
+
+---
+
+## 阶段 9：Windows 多源应用发现引擎与 Xshell/绿色版软件检索修复（v1.2.1，2026-12-24）
+
+### 根因与修复
+1. **根因定位**：`mygo.Shell.InstalledApps()` 在 Windows 上仅枚举 `FOLDERID_AppsFolder`（`shell:AppsFolder`），导致企业 Windows 环境中常见的 NetSarang Xshell（32 位 `WOW6432Node` / MSI 安装或绿色便携版）、仅建桌面/任务栏快捷方式的应用以及被 `AppsFolder` 过滤的嵌套子目录 `.lnk` 无法被搜索到。
+2. **多源补充与智能去重（`discover_windows.go` + `discover_win_common.go`）**：
+   - 纯 Go 零 CGO 接入 `Start Menu\Programs` 递归扫描、KnownFolder/OneDrive/公共桌面 `.lnk` 扫描、任务栏固定栏 `.lnk` 扫描、注册表 `App Paths` 与 64/32 位 `Uninstall` 扫描；
+   - STA COM `IShellLinkW` 解析 `.lnk` 目标与参数（兼容 Electron Squirrel `Update.exe --processStart`），结合 KnownFolder GUID 展开实现按目标 `.exe` 路径与规范化名称双重去重；
+   - 规避 `C:\Windows\Installer\` MSI 图标桩路径并精确优先匹配 `InstallLocation` 中的主程序（如 `Xshell.exe` 优于 `XshellCore.exe`）；
+   - `launch_windows.go` 直接启动 `.exe` 时同步设置 `lpDirectory` 为程序目录，兼容绿色便携软件。

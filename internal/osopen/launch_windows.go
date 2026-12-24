@@ -4,6 +4,7 @@ package osopen
 
 import (
 	"fmt"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"syscall"
@@ -92,8 +93,19 @@ func launchAppNativeBackground(goos string, _ shellAdapter, _, _, path string) e
 	sei.lpFile = filePtr
 	sei.nShow = swShowNormal
 
+	var dirPtr *uint16
+	if !IsVirtualAppPath(trimmedPath) && strings.HasSuffix(strings.ToLower(target), ".exe") {
+		if workDir := filepath.Dir(target); workDir != "" && workDir != "." {
+			if p, dErr := syscall.UTF16PtrFromString(workDir); dErr == nil {
+				dirPtr = p
+				sei.lpDirectory = dirPtr
+			}
+		}
+	}
+
 	ok, _, callErr := procShellExecuteExW.Call(uintptr(unsafe.Pointer(&sei)))
 	runtime.KeepAlive(filePtr)
+	runtime.KeepAlive(dirPtr)
 	if ok == 0 {
 		if callErr != nil && callErr != syscall.Errno(0) {
 			return fmt.Errorf("无法打开应用: %w", callErr)

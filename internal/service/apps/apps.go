@@ -73,7 +73,7 @@ func (MyGoProvider) ListInstalled() ([]InstalledApp, error) {
 			Path: a.Path,
 		}
 	}
-	return out, nil
+	return supplementPlatformApps(out), nil
 }
 
 // IconPNG extracts an application's PNG icon when MyGo's event loop is ready;

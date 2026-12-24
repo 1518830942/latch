@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	DefaultVersion    = "1.2.0"
+	DefaultVersion    = "1.2.1"
 	DefaultGitHubRepo = "1518830942/latch"
 
 	PhaseIdle        = "idle"
